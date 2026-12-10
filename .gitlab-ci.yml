@@ -1,0 +1,54 @@
+image: php:7.4
+
+stages:
+  - dev
+  - prod
+
+# deploy_development:
+#   type: dev
+#   environment:
+#     name: development
+#     url: 165.22.111.13:30016
+#   script:
+#     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )'
+#     - eval $(ssh-agent -s)
+#     - ssh-add <(echo "$keydevelopmentchrdo")
+#     - mkdir -p ~/.ssh
+#     - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+#     - ssh -p 12244 development@165.22.111.13 "cd /home/development/public_html/tirta-kahuripan/pwa-absensi-kepeg-tirta-kahuripan && git pull origin development && docker compose down && docker compose up -d --build && exit"
+#   only:
+#     - development
+
+deployment_dev_idch:
+  type: dev
+  environment:
+    name: development
+    url: https://pwa-absensi-kepeg-kahuripan.dev.erpsystempdam.com
+  script:
+    - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )'
+    - eval $(ssh-agent -s)
+    - ssh-add <(echo "$keykahuripandev")
+    - mkdir -p ~/.ssh
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+    - ssh -p 2250 kahuripan@103.67.79.82 "cd /home/kahuripan/public_html/pwa-absensi-kepeg && git restore vite.config.ts && git pull origin development && exit"
+    - scp -P 2250 "$dev_vite_config_ts" kahuripan@103.67.79.82:/home/kahuripan/public_html/pwa-absensi-kepeg/vite.config.ts
+    - ssh -p 2250 kahuripan@103.67.79.82 "cd /home/kahuripan/public_html/pwa-absensi-kepeg && docker compose down && docker compose up -d --build && exit"
+  only:
+    - development
+
+deployment_prod_idch:
+  type: prod
+  environment:
+    name: production
+    url: https://pwa.tirta-kahuripan.aurorasystem.co.id
+  script:
+    - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )'
+    - eval $(ssh-agent -s)
+    - ssh-add <(echo "$keykahuripanprod")
+    - mkdir -p ~/.ssh
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+    - ssh -p 2220 kahuripan@103.67.79.82 "cd /home/kahuripan/public_html/pwa-absensi-kepeg && git restore vite.config.ts && git pull origin production && exit"
+    - scp -P 2220 "$prod_vite_config_ts" kahuripan@103.67.79.82:/home/kahuripan/public_html/pwa-absensi-kepeg/vite.config.ts
+    - ssh -p 2220 kahuripan@103.67.79.82 "cd /home/kahuripan/public_html/pwa-absensi-kepeg && docker compose down && docker compose up -d --build && exit"
+  only:
+    - production

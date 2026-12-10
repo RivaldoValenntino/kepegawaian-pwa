@@ -1,0 +1,24 @@
+# Local
+.DS_Store
+.env
+*.local
+*.log*
+
+# Dist
+node_modules
+dist/
+dev-dist/
+dev-dist/*
+.vinxi
+.output
+.vercel
+.netlify
+.wrangler
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Dependency files
+package-lock.json

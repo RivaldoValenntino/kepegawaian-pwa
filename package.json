@@ -1,0 +1,45 @@
+{
+  "name": "pwa-absensi-tirta-kahuripan",
+  "version": "1.0.10",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "dev": "vite --host=0.0.0.0 --port=3001",
+    "dev:live": "vite --mode live --host=0.0.0.0 --port=3001",
+    "build": "tsc --noEmit && vite build",
+    "serve": "vite preview --host=0.0.0.0 --port=3001",
+    "start": "vite",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource/poppins": "^5.1.1",
+    "@ionic/react": "^8.8.21",
+    "@ionic/react-router": "^8.8.21",
+    "@tanstack/react-query": "^5.65.1",
+    "axios": "^1.7.9",
+    "date-fns": "^4.1.0",
+    "firebase": "^13.4.0",
+    "ionicons": "^8.1.1",
+    "jwt-decode": "^4.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router": "^5.3.4",
+    "react-router-dom": "^5.3.4",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.1.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/react-router": "^5.1.20",
+    "@types/react-router-dom": "^5.3.3",
+    "@vitejs/plugin-react": "^4.3.2",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vite-plugin-pwa": "^0.21.1",
+    "vitest": "^3.0.5"
+  }
+}
