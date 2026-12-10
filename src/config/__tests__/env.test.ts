@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '../../lib/apiClient';
+import { getOrCreateWebDeviceId } from '../device';
 import { buildDevApiProxy } from '../proxy';
 
 describe('Environment mode URL and Vite dev proxy configuration', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
-    vi.resetModules();
     window.localStorage.clear();
   });
 
@@ -50,9 +51,6 @@ describe('Environment mode URL and Vite dev proxy configuration', () => {
   });
 
   it('attaches X-Device-* web headers globally on apiClient requests', async () => {
-    const { getOrCreateWebDeviceId } = await import('../device');
-    const { apiClient } = await import('../../lib/apiClient');
-
     const deviceId = getOrCreateWebDeviceId();
     expect(deviceId.startsWith('PWA-')).toBe(true);
 
