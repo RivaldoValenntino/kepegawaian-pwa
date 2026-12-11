@@ -29,7 +29,8 @@ const MONTHS_SHORT = [
 interface MonthYearPickerProps {
   isOpen: boolean;
   year: number;
-  month: number; // 1..12
+  month: number; // 0 (Semua Bulan) or 1..12
+  allowAllYear?: boolean;
   onDismiss: () => void;
   onSelect: (year: number, month: number) => void;
 }
@@ -38,6 +39,7 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
   isOpen,
   year,
   month,
+  allowAllYear = false,
   onDismiss,
   onSelect,
 }) => {
@@ -113,6 +115,31 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
               <IonIcon icon={chevronForwardOutline} />
             </button>
           </div>
+
+          {allowAllYear && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(draftYear, 0);
+                onDismiss();
+              }}
+              style={{
+                width: '100%',
+                marginBottom: '12px',
+                padding: '11px 12px',
+                borderRadius: '12px',
+                border:
+                  draftYear === year && month === 0 ? '1.5px solid #B90101' : '1px solid #E2E8F0',
+                background: draftYear === year && month === 0 ? '#B90101' : '#FFFFFF',
+                color: draftYear === year && month === 0 ? '#FFFFFF' : '#1E293B',
+                fontSize: '13.5px',
+                fontWeight: draftYear === year && month === 0 ? 700 : 600,
+                cursor: 'pointer',
+              }}
+            >
+              Semua Bulan (Tahun Ini)
+            </button>
+          )}
 
           <div
             style={{

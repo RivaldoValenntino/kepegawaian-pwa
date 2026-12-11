@@ -16,6 +16,7 @@ import { PengumumanPage } from './pages/PengumumanPage';
 import { RiwayatPage } from './pages/RiwayatPage';
 import { StaffAttendancePage } from './pages/StaffAttendancePage';
 import { TabsShell } from './pages/TabsShell';
+import { VerifikasiPengajuanPage } from './pages/VerifikasiPengajuanPage';
 import { WelcomePage } from './pages/WelcomePage';
 import {
   listenForegroundFcmMessages,
@@ -129,6 +130,7 @@ export const App: React.FC = () => {
           <PrivateRoute exact path="/absen-staff-terkait" component={StaffAttendancePage} />
           <PrivateRoute exact path="/informasi-gaji" component={InfoGajiPage} />
           <PrivateRoute exact path="/pengajuan-izin" component={IzinPage} />
+          <PrivateRoute exact path="/verifikasi-pengajuan" component={VerifikasiPengajuanPage} />
           <PrivateRoute exact path="/berkas-pegawai" component={BerkasPage} />
           <PrivateRoute exact path="/notifikasi" component={NotifikasiPage} />
           <PrivateRoute exact path="/camera-flow" component={CameraFlowPage} />

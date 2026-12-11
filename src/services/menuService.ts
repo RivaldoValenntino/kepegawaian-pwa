@@ -148,15 +148,47 @@ export async function fetchInformasiGaji(period: string): Promise<InformasiGajiR
   }
 }
 
-export async function fetchIzinList(period: string): Promise<IzinListItem[]> {
+export async function fetchIzinListBundle(period: string): Promise<{
+  items: IzinListItem[];
+  form: AlasanIzinItem[];
+}> {
   try {
     const { data } = await apiClient.get<
-      IzinListItem[] | { history?: IzinListItem[]; list?: IzinListItem[]; data?: IzinListItem[] }
+      | IzinListItem[]
+      | {
+          history?: IzinListItem[];
+          list?: IzinListItem[];
+          data?: IzinListItem[];
+          form?: AlasanIzinItem[];
+        }
     >('/api/v3/mobile/izin/list', { params: { period } });
-    if (Array.isArray(data)) return data;
-    return data?.history ?? data?.list ?? data?.data ?? [];
+    if (Array.isArray(data)) {
+      return { items: data, form: [] };
+    }
+    return {
+      items: data?.history ?? data?.list ?? data?.data ?? [],
+      form: Array.isArray(data?.form) ? data.form : [],
+    };
   } catch (err) {
     throw new Error(extractApiErrorMessage(err, 'Gagal memuat daftar pengajuan izin.'));
+  }
+}
+
+export async function fetchIzinList(period: string): Promise<IzinListItem[]> {
+  const bundle = await fetchIzinListBundle(period);
+  return bundle.items;
+}
+
+export async function fetchCutiRiwayat(year: number | string): Promise<IzinListItem[]> {
+  try {
+    const { data } = await apiClient.get<IzinListItem[] | { list?: IzinListItem[]; data?: IzinListItem[] }>(
+      '/api/v3/mobile/cuti/riwayat',
+      { params: { year } }
+    );
+    if (Array.isArray(data)) return data;
+    return data?.list ?? data?.data ?? [];
+  } catch (err) {
+    throw new Error(extractApiErrorMessage(err, 'Gagal memuat riwayat cuti tahunan.'));
   }
 }
 

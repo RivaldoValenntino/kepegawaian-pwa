@@ -18,19 +18,21 @@ import {
 } from '@ionic/react';
 import {
   addOutline,
-  attachOutline,
   calendarOutline,
+  chevronDownOutline,
+  chevronUpOutline,
   closeOutline,
   documentTextOutline,
-  eyeOutline,
   trashOutline,
 } from 'ionicons/icons';
+import { AttachmentViewButton } from '../components/AttachmentViewButton';
 import { ImagePreviewModal } from '../components/ImagePreviewModal';
 import { IzinAttachmentField } from '../components/IzinAttachmentField';
+import { LeaveApprovalTimeline } from '../components/LeaveApprovalTimeline';
 import { MonthYearPicker } from '../components/MonthYearPicker';
 import { Select2Field } from '../components/Select2Field';
 import { SubpageHeader } from '../components/SubpageHeader';
-import { resolveAssetUrl } from '../config/env';
+import { resolveLeaveStatusVisual } from '../domain/leaveApproval';
 import { useServerClock } from '../hooks/useServerClock';
 import { formatMonthYearLabel, formatPeriodYYYYMM } from '../lib/time';
 import {
@@ -53,6 +55,7 @@ export const IzinPage: React.FC = () => {
   const [reasons, setReasons] = useState<AlasanIzinItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const [formOpen, setFormOpen] = useState(false);
   const [selectedReasonLabel, setSelectedReasonLabel] = useState('');
@@ -62,6 +65,7 @@ export const IzinPage: React.FC = () => {
   const [attachmentFilename, setAttachmentFilename] = useState<string | null>(null);
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [attachmentResetToken, setAttachmentResetToken] = useState(0);
+  const [formErrorMsg, setFormErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [historyPreviewUrl, setHistoryPreviewUrl] = useState<string | null>(null);
@@ -89,7 +93,23 @@ export const IzinPage: React.FC = () => {
     void loadData(selectedYear, selectedMonth);
   }, [selectedYear, selectedMonth, loadData]);
 
+  const activeReason = reasons.find((r) => r.label === selectedReasonLabel);
+
+  const syncDatesToReasonMin = useCallback(
+    (reasonItem?: AlasanIzinItem) => {
+      const minDate = reasonItem?.min_date?.trim();
+      if (!minDate) return;
+      setStartDate((prevStart) => {
+        const nextStart = !prevStart || prevStart < minDate ? minDate : prevStart;
+        setEndDate((prevEnd) => (!prevEnd || prevEnd < nextStart ? nextStart : prevEnd));
+        return nextStart;
+      });
+    },
+    []
+  );
+
   const handleOpenForm = async () => {
+    setFormErrorMsg(null);
     setFormOpen(true);
     if (reasons.length === 0) {
       try {
@@ -97,22 +117,67 @@ export const IzinPage: React.FC = () => {
         setReasons(ref);
         if (ref.length > 0 && !selectedReasonLabel) {
           setSelectedReasonLabel(ref[0].label);
+          syncDatesToReasonMin(ref[0]);
         }
       } catch (err) {
-        setToastMsg(err instanceof Error ? err.message : 'Gagal memuat alasan izin.');
+        const msg = err instanceof Error ? err.message : 'Gagal memuat alasan izin.';
+        setFormErrorMsg(msg);
+        setToastMsg(msg);
       }
+    } else if (activeReason) {
+      syncDatesToReasonMin(activeReason);
+    }
+  };
+
+  const handleReasonChange = (nextLabel: string) => {
+    setSelectedReasonLabel(nextLabel);
+    setFormErrorMsg(null);
+    const matched = reasons.find((r) => r.label === nextLabel);
+    syncDatesToReasonMin(matched);
+  };
+
+  const handleStartDateChange = (nextStart: string) => {
+    setStartDate(nextStart);
+    setFormErrorMsg(null);
+    if (nextStart && (!endDate || endDate < nextStart)) {
+      setEndDate(nextStart);
     }
   };
 
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormErrorMsg(null);
+
     if (attachmentUploading) {
       setToastMsg('Mohon tunggu hingga unggahan lampiran selesai.');
       return;
     }
+
     const matched = reasons.find((r) => r.label === selectedReasonLabel);
     if (!selectedReasonLabel || !description.trim()) {
-      setToastMsg('Alasan dan keterangan wajib diisi.');
+      setFormErrorMsg('Alasan dan keterangan wajib diisi.');
+      return;
+    }
+
+    if (!startDate || !endDate) {
+      setFormErrorMsg('Tanggal mulai dan tanggal selesai wajib diisi.');
+      return;
+    }
+
+    if (matched?.min_date && startDate < matched.min_date) {
+      setFormErrorMsg(
+        `Tanggal mulai minimal ${matched.min_date} sesuai aturan alasan yang dipilih.`
+      );
+      return;
+    }
+
+    if (endDate < startDate) {
+      setFormErrorMsg('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
+      return;
+    }
+
+    if (matched?.attachment_required && !attachmentFilename) {
+      setFormErrorMsg('Lampiran dokumen wajib diunggah untuk alasan pengajuan ini.');
       return;
     }
 
@@ -131,10 +196,13 @@ export const IzinPage: React.FC = () => {
       setDescription('');
       setAttachmentFilename(null);
       setAttachmentResetToken((prev) => prev + 1);
+      setFormErrorMsg(null);
       setToastMsg('Pengajuan izin berhasil dikirim.');
       await loadData(selectedYear, selectedMonth);
     } catch (err) {
-      setToastMsg(err instanceof Error ? err.message : 'Gagal mengirim pengajuan izin.');
+      const msg = err instanceof Error ? err.message : 'Gagal mengirim pengajuan izin.';
+      setFormErrorMsg(msg);
+      setToastMsg(msg);
     } finally {
       setSubmitting(false);
     }
@@ -157,7 +225,26 @@ export const IzinPage: React.FC = () => {
     e.detail.complete();
   };
 
-  const activeReason = reasons.find((r) => r.label === selectedReasonLabel);
+  const toggleExpanded = (id: string | number) => {
+    const key = String(id);
+    setExpandedIds((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const sisaKuotaValue = kuota?.sisa_kuota ?? kuota?.akhir_sisa_kuota ?? kuota?.sisa_cuti;
+  const kuotaAwalValue = kuota?.kuota_awal;
+  const cutiTerpakaiValue = kuota?.total_cuti ?? kuota?.cuti_terpakai;
+  const hasKuotaData =
+    kuota &&
+    (sisaKuotaValue !== undefined ||
+      kuotaAwalValue !== undefined ||
+      cutiTerpakaiValue !== undefined);
+
+  const effectiveMinEndDate =
+    startDate && activeReason?.min_date
+      ? startDate > activeReason.min_date
+        ? startDate
+        : activeReason.min_date
+      : startDate || activeReason?.min_date || undefined;
 
   return (
     <IonPage>
@@ -195,11 +282,7 @@ export const IzinPage: React.FC = () => {
           />
 
           <div className="tp-sheet-canvas" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {kuota &&
-              (kuota.sisa_kuota !== undefined ||
-                kuota.akhir_sisa_kuota !== undefined ||
-                kuota.sisa_cuti !== undefined ||
-                kuota.total_cuti !== undefined) && (
+            {hasKuotaData && (
               <div
                 className="tp-card-soft"
                 style={{
@@ -207,16 +290,65 @@ export const IzinPage: React.FC = () => {
                   background: '#FEF2F2',
                   borderColor: '#FECACA',
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
+                  flexDirection: 'column',
+                  gap: '10px',
                 }}
               >
-                <span style={{ fontSize: '13px', fontWeight: 600, color: '#991B1B' }}>
-                  Sisa Kuota Cuti Tahunan
-                </span>
-                <span style={{ fontSize: '15px', fontWeight: 700, color: '#B90101' }}>
-                  {String(kuota.sisa_kuota ?? kuota.akhir_sisa_kuota ?? kuota.sisa_cuti ?? '-')} Hari
-                </span>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#991B1B' }}>
+                    Sisa Kuota Cuti Tahunan
+                  </span>
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#B90101' }}>
+                    {String(sisaKuotaValue ?? '-')} Hari
+                  </span>
+                </div>
+
+                {(kuotaAwalValue !== undefined ||
+                  cutiTerpakaiValue !== undefined ||
+                  (kuota?.akhir_sisa_kuota !== undefined &&
+                    kuota.akhir_sisa_kuota !== sisaKuotaValue)) && (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns:
+                        kuota?.akhir_sisa_kuota !== undefined &&
+                        kuota.akhir_sisa_kuota !== sisaKuotaValue
+                          ? 'repeat(3, 1fr)'
+                          : 'repeat(2, 1fr)',
+                      gap: '8px',
+                      paddingTop: '8px',
+                      borderTop: '1px dashed #FCA5A5',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '10.5px', color: '#7F1D1D' }}>Kuota Awal</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#991B1B' }}>
+                        {String(kuotaAwalValue ?? '-')} Hari
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '10.5px', color: '#7F1D1D' }}>Terpakai</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#991B1B' }}>
+                        {String(cutiTerpakaiValue ?? '-')} Hari
+                      </div>
+                    </div>
+                    {kuota?.akhir_sisa_kuota !== undefined &&
+                      kuota.akhir_sisa_kuota !== sisaKuotaValue && (
+                        <div>
+                          <div style={{ fontSize: '10.5px', color: '#7F1D1D' }}>Akhir Sisa</div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#B90101' }}>
+                            {String(kuota.akhir_sisa_kuota)} Hari
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -248,9 +380,20 @@ export const IzinPage: React.FC = () => {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {items.map((item) => {
-                  const statusLabel = item.status_label || item.status || 'Menunggu';
-                  const isApproved = statusLabel.toLowerCase().includes('setuju');
-                  const isRejected = statusLabel.toLowerCase().includes('tolak');
+                  const statusVisual = resolveLeaveStatusVisual(item.status_label, item.status);
+                  const isExpanded = Boolean(expandedIds[String(item.id)]);
+                  const hasApprovalInfo = Boolean(
+                    item.approved_3 ||
+                      item.approved_2 ||
+                      item.approved_1 ||
+                      item.approve_3_dt ||
+                      item.approve_2_dt ||
+                      item.approve_1_dt ||
+                      item.catatan_3 ||
+                      item.catatan_2 ||
+                      item.catatan_1
+                  );
+
                   return (
                     <div key={String(item.id)} className="tp-card-soft" style={{ padding: '14px' }}>
                       <div
@@ -266,6 +409,11 @@ export const IzinPage: React.FC = () => {
                           <div style={{ fontSize: '12px', color: 'var(--tp-text-muted)', marginTop: '2px' }}>
                             {item.date}
                           </div>
+                          {item.submission_date && (
+                            <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                              Diajukan: {item.submission_date}
+                            </div>
+                          )}
                         </div>
 
                         <span
@@ -274,18 +422,54 @@ export const IzinPage: React.FC = () => {
                             fontWeight: 600,
                             padding: '4px 9px',
                             borderRadius: '999px',
-                            background: isRejected ? '#FEE2E2' : isApproved ? '#DCFCE7' : '#FEF3C7',
-                            color: isRejected ? '#DC2626' : isApproved ? '#15803D' : '#B45309',
+                            background: statusVisual.background,
+                            color: statusVisual.color,
                             flexShrink: 0,
                           }}
                         >
-                          {statusLabel}
+                          {statusVisual.label}
                         </span>
                       </div>
 
                       {item.description && (
                         <div style={{ fontSize: '12.5px', color: 'var(--tp-text-secondary)', marginTop: '8px' }}>
                           {item.description}
+                        </div>
+                      )}
+
+                      {hasApprovalInfo && (
+                        <div style={{ marginTop: '10px' }}>
+                          <button
+                            type="button"
+                            onClick={() => toggleExpanded(item.id)}
+                            aria-expanded={isExpanded}
+                            style={{
+                              width: '100%',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '7px 10px',
+                              borderRadius: '9px',
+                              border: '1px solid #E2E8F0',
+                              background: '#F8FAFC',
+                              color: '#334155',
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span>Alur Persetujuan (3 Tahap)</span>
+                            <IonIcon
+                              icon={isExpanded ? chevronUpOutline : chevronDownOutline}
+                              style={{ fontSize: '15px' }}
+                            />
+                          </button>
+
+                          {isExpanded && (
+                            <div style={{ marginTop: '8px' }}>
+                              <LeaveApprovalTimeline source={item} compact />
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -300,58 +484,14 @@ export const IzinPage: React.FC = () => {
                             flexWrap: 'wrap',
                           }}
                         >
-                          {item.file &&
-                            (() => {
-                              const resolvedFileUrl = resolveAssetUrl(item.file);
-                              const isImg = /\.(jpe?g|png|webp|gif|heic|heif)(\?|#|$)/i.test(resolvedFileUrl);
-                              return isImg ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHistoryPreviewTitle(`Lampiran ${item.reason}`);
-                                    setHistoryPreviewUrl(resolvedFileUrl);
-                                  }}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '5px 10px',
-                                    borderRadius: '8px',
-                                    border: '1px solid #CBD5E1',
-                                    background: '#FFFFFF',
-                                    color: '#0F172A',
-                                    fontSize: '11.5px',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  <IonIcon icon={eyeOutline} style={{ fontSize: '14px', color: '#B90101' }} />
-                                  <span>Lihat Lampiran</span>
-                                </button>
-                              ) : (
-                                <a
-                                  href={resolvedFileUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '5px 10px',
-                                    borderRadius: '8px',
-                                    border: '1px solid #CBD5E1',
-                                    background: '#FFFFFF',
-                                    color: '#0F172A',
-                                    fontSize: '11.5px',
-                                    fontWeight: 600,
-                                    textDecoration: 'none',
-                                  }}
-                                >
-                                  <IonIcon icon={attachOutline} style={{ fontSize: '14px', color: '#B90101' }} />
-                                  <span>Lihat Lampiran</span>
-                                </a>
-                              );
-                            })()}
+                          <AttachmentViewButton
+                            rawUrl={item.file}
+                            previewTitle={`Lampiran ${item.reason}`}
+                            onPreviewImage={(resolvedUrl, title) => {
+                              setHistoryPreviewTitle(title);
+                              setHistoryPreviewUrl(resolvedUrl);
+                            }}
+                          />
 
                           {item.can_cancel && (
                             <button
@@ -398,9 +538,12 @@ export const IzinPage: React.FC = () => {
           </IonHeader>
           <IonContent>
             <form
+              noValidate
               onSubmit={(e) => void handleSubmitForm(e)}
               style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: '14px' }}
             >
+              {formErrorMsg && <div className="tp-error-box">{formErrorMsg}</div>}
+
               <div className="tp-input-group">
                 <Select2Field
                   id="izin-alasan"
@@ -410,7 +553,7 @@ export const IzinPage: React.FC = () => {
                   searchPlaceholder="Cari alasan izin atau cuti..."
                   disabled={reasons.length === 0}
                   value={selectedReasonLabel}
-                  onChange={setSelectedReasonLabel}
+                  onChange={handleReasonChange}
                   options={reasons.map((r) => ({
                     value: r.label,
                     label: r.label,
@@ -420,32 +563,54 @@ export const IzinPage: React.FC = () => {
                 />
                 {activeReason?.date_rule_hint && (
                   <span style={{ fontSize: '11.5px', color: 'var(--tp-text-muted)', marginTop: '4px', display: 'block' }}>
-                    {/minimal\s*h-?\d+/i.test(activeReason.date_rule_hint)
-                      ? 'Pengajuan cuti berlaku untuk hari ini dan ke depan.'
-                      : activeReason.date_rule_hint}
+                    {activeReason.date_rule_hint}
                   </span>
                 )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div className="tp-input-group">
-                  <label className="tp-input-label">Tanggal Mulai</label>
+                  <label className="tp-input-label" htmlFor="izin-start-date">
+                    Tanggal Mulai
+                  </label>
                   <div className="tp-input-box">
-                    <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+                    <input
+                      id="izin-start-date"
+                      type="date"
+                      value={startDate}
+                      min={activeReason?.min_date || undefined}
+                      onChange={(e) => handleStartDateChange(e.target.value)}
+                      required
+                    />
                   </div>
                 </div>
                 <div className="tp-input-group">
-                  <label className="tp-input-label">Tanggal Selesai</label>
+                  <label className="tp-input-label" htmlFor="izin-end-date">
+                    Tanggal Selesai
+                  </label>
                   <div className="tp-input-box">
-                    <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+                    <input
+                      id="izin-end-date"
+                      type="date"
+                      value={endDate}
+                      min={effectiveMinEndDate}
+                      onChange={(e) => {
+                        setEndDate(e.target.value);
+                        setFormErrorMsg(null);
+                      }}
+                      required
+                    />
                   </div>
                 </div>
               </div>
 
               <div className="tp-input-group">
-                <label className="tp-input-label">Keterangan</label>
+                <label className="tp-input-label" htmlFor="izin-description">
+                  Keterangan
+                </label>
                 <div className="tp-input-box" style={{ padding: '10px 14px', minHeight: '84px' }}>
                   <textarea
+                    id="izin-description"
                     rows={3}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -468,9 +633,16 @@ export const IzinPage: React.FC = () => {
                 disabled={submitting}
                 resetToken={attachmentResetToken}
                 filename={attachmentFilename}
+                allowCamera={activeReason?.allow_camera ?? true}
+                allowGallery={activeReason?.allow_gallery ?? true}
+                allowFile={activeReason?.allow_file ?? true}
+                required={activeReason?.attachment_required ?? false}
                 onFilenameChange={setAttachmentFilename}
                 onUploadingChange={setAttachmentUploading}
-                onError={setToastMsg}
+                onError={(msg) => {
+                  setFormErrorMsg(msg);
+                  setToastMsg(msg);
+                }}
               />
 
               <button

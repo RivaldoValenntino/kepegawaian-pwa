@@ -73,6 +73,38 @@ describe('menuNavigator', () => {
       kind: 'route',
       path: '/pengajuan-izin',
     });
+    expect(resolveDynamicMenuTarget('/CUTI')).toEqual({
+      kind: 'route',
+      path: '/pengajuan-izin',
+    });
+    expect(resolveDynamicMenuTarget('/IZIN')).toEqual({
+      kind: 'route',
+      path: '/pengajuan-izin',
+    });
+    expect(resolveDynamicMenuTarget('VERIFIKASI-PENGAJUAN-CUTI')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-pengajuan',
+    });
+    expect(resolveDynamicMenuTarget('/VERIFIKASI-PENGAJUAN-CUTI')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-pengajuan',
+    });
+    expect(resolveDynamicMenuTarget('VERIFIKASI-CUTI')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-pengajuan',
+    });
+    expect(resolveDynamicMenuTarget('/VERIFIKASI-CUTI')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-pengajuan',
+    });
+    expect(resolveDynamicMenuTarget('VERIFIKASI-IZIN')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-pengajuan',
+    });
+    expect(resolveDynamicMenuTarget('/VERIFIKASI-IZIN')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-pengajuan',
+    });
     expect(resolveDynamicMenuTarget('BERKAS-PEGAWAI')).toEqual({
       kind: 'route',
       path: '/berkas-pegawai',

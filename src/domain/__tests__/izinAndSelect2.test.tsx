@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Select2Field } from '../../components/Select2Field';
@@ -276,5 +276,120 @@ describe('Select2Field & Izin Cuti + Optional Attachment Flow', () => {
     fireEvent.click(getByText('Lanjutkan Presensi'));
 
     expect(onConfirm).toHaveBeenCalledWith('Terlambat Macet');
+  });
+
+  it('renders Diterima green badge, 3-level approval timeline, kuota summary, and enforces reason min_date & required attachment rules', async () => {
+    vi.spyOn(menuService, 'fetchIzinList').mockResolvedValue([
+      {
+        id: 77,
+        reason: 'Cuti Tahunan',
+        description: 'Acara keluarga',
+        submission_date: '10 Des 2026',
+        start_date: '12 Des 2026',
+        end_date: '13 Des 2026',
+        date: '12 Des 2026 - 13 Des 2026',
+        status: 1,
+        status_label: 'Diterima',
+        approved_3: 'Asisten Manajer berhalangan - langsung ke Manajer',
+        catatan_3: null,
+        approved_2: 'Disetujui Manajer oleh Budi Santoso pada 10 Des 2026',
+        catatan_2: 'Disetujui sesuai jadwal tim',
+        approved_1: 'Diproses SDM oleh Sari pada 10 Des 2026',
+        catatan_1: null,
+        butuh_asman: 0,
+        can_cancel: false,
+      },
+    ]);
+    vi.spyOn(menuService, 'fetchKuotaCuti').mockResolvedValue({
+      kuota_awal: 12,
+      total_cuti: 4,
+      sisa_kuota: 8,
+      akhir_sisa_kuota: 8,
+    });
+    vi.spyOn(menuService, 'fetchAlasanIzin').mockResolvedValue([
+      {
+        alasan_id: 7,
+        is_potong_cuti: 0,
+        alasan_group: 'SKT',
+        label: 'Sakit Surat Dokter',
+        min_date: '2026-12-08',
+        date_rule_hint: 'Maksimal backdate 3 hari.',
+        allow_camera: true,
+        allow_gallery: false,
+        allow_file: true,
+        attachment_required: true,
+      },
+    ]);
+    const submitSpy = vi.spyOn(menuService, 'submitIzinInsert').mockResolvedValue({
+      message: 'Berhasil',
+    });
+
+    const { getByText, getByLabelText, getByPlaceholderText, queryByText } = render(
+      <MemoryRouter>
+        <IzinPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(getByText('Diterima')).toBeTruthy();
+      expect(getByText('12 Hari')).toBeTruthy();
+      expect(getByText('4 Hari')).toBeTruthy();
+      expect(getByText('8 Hari')).toBeTruthy();
+    });
+
+    const badge = getByText('Diterima') as HTMLElement;
+    expect(badge.style.color).toContain('21, 128, 61');
+
+    // Expand 3-level approval timeline
+    fireEvent.click(getByText('Alur Persetujuan (3 Tahap)'));
+    expect(getByText('Asisten Manajer berhalangan - langsung ke Manajer')).toBeTruthy();
+    expect(getByText('Disetujui Manajer oleh Budi Santoso pada 10 Des 2026')).toBeTruthy();
+    expect(getByText('Catatan: Disetujui sesuai jadwal tim')).toBeTruthy();
+    expect(getByText('Diproses SDM oleh Sari pada 10 Des 2026')).toBeTruthy();
+
+    // Open form and test required attachment + min_date enforcement
+    fireEvent.click(getByText('Buat Pengajuan Izin / Cuti'));
+
+    await waitFor(() => {
+      expect(getByText('(Wajib)')).toBeTruthy();
+    });
+
+    const startInput = getByLabelText('Tanggal Mulai') as HTMLInputElement;
+    expect(startInput.getAttribute('min')).toBe('2026-12-08');
+    fireEvent.change(startInput, { target: { value: '2026-12-01' } });
+    fireEvent.change(getByPlaceholderText('Tuliskan keterangan izin/cuti Anda...'), {
+      target: { value: 'Demam tinggi' },
+    });
+
+    fireEvent.click(getByText('Kirim Pengajuan'));
+    await waitFor(() => {
+      expect(getByText(/Tanggal mulai minimal 2026-12-08/)).toBeTruthy();
+    });
+    expect(submitSpy).not.toHaveBeenCalled();
+
+    // Fix date to valid min_date, still missing required attachment
+    fireEvent.change(startInput, { target: { value: '2026-12-09' } });
+    fireEvent.click(getByText('Kirim Pengajuan'));
+    await waitFor(() => {
+      expect(getByText('Lampiran dokumen wajib diunggah untuk alasan pengajuan ini.')).toBeTruthy();
+    });
+    expect(submitSpy).not.toHaveBeenCalled();
+
+    // Also test IzinAttachmentField hiding camera button when allowCamera=false
+    const fieldOnly = render(
+      <IzinAttachmentField
+        filename={null}
+        allowCamera={false}
+        allowGallery={false}
+        allowFile
+        required
+        onFilenameChange={vi.fn()}
+      />
+    );
+    const scopedField = within(fieldOnly.container);
+    expect(scopedField.queryByText('Ambil Foto')).toBeNull();
+    expect(scopedField.getByText('PDF maks. 10 MB')).toBeTruthy();
+    expect(scopedField.getByText('(Wajib)')).toBeTruthy();
+    expect(queryByText('Buka PDF')).toBeNull();
   });
 });

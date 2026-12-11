@@ -186,5 +186,8 @@ export function formatPeriodYYYYMM(year: number, month: number): string {
 }
 
 export function formatMonthYearLabel(year: number, month: number): string {
+  if (month === 0) {
+    return `Semua Bulan ${year}`;
+  }
   return `${BULAN_ID[month - 1] ?? ''} ${year}`.trim();
 }

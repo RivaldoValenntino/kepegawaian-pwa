@@ -43,6 +43,10 @@ interface IzinAttachmentFieldProps {
   disabled?: boolean;
   resetToken?: number;
   filename: string | null;
+  allowCamera?: boolean;
+  allowGallery?: boolean;
+  allowFile?: boolean;
+  required?: boolean;
   onFilenameChange: (filename: string | null) => void;
   onUploadingChange?: (uploading: boolean) => void;
   onError?: (message: string) => void;
@@ -66,6 +70,10 @@ export const IzinAttachmentField: React.FC<IzinAttachmentFieldProps> = ({
   disabled = false,
   resetToken = 0,
   filename,
+  allowCamera = true,
+  allowGallery = true,
+  allowFile = true,
+  required = false,
   onFilenameChange,
   onUploadingChange,
   onError,
@@ -210,13 +218,26 @@ export const IzinAttachmentField: React.FC<IzinAttachmentFieldProps> = ({
   );
 
   const acceptAndUploadFile = useCallback(
-    (file: File | null | undefined) => {
+    (file: File | null | undefined, source: 'camera' | 'picker' = 'picker') => {
       if (!file) return;
       const validType =
         (file.type && ALLOWED_MIME_TYPES.has(file.type.toLowerCase())) ||
         ALLOWED_EXT_REGEX.test(file.name);
       if (!validType) {
         const msg = 'Format lampiran harus PDF, JPG, PNG, WEBP, atau HEIC.';
+        setUploadError(msg);
+        onError?.(msg);
+        return;
+      }
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (source === 'picker' && isPdf && !allowFile) {
+        const msg = 'Jenis lampiran ini hanya menerima file gambar dari galeri atau kamera.';
+        setUploadError(msg);
+        onError?.(msg);
+        return;
+      }
+      if (source === 'picker' && !isPdf && !allowGallery) {
+        const msg = 'Jenis lampiran ini hanya menerima dokumen PDF.';
         setUploadError(msg);
         onError?.(msg);
         return;
@@ -239,12 +260,12 @@ export const IzinAttachmentField: React.FC<IzinAttachmentFieldProps> = ({
       setUploadedMime(file.type || null);
       void performUpload(file);
     },
-    [onError, performUpload]
+    [allowFile, allowGallery, onError, performUpload]
   );
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    acceptAndUploadFile(file);
+    acceptAndUploadFile(file, 'picker');
   };
 
   const handleOpenCamera = () => {
@@ -276,7 +297,7 @@ export const IzinAttachmentField: React.FC<IzinAttachmentFieldProps> = ({
           type: 'image/jpeg',
         });
         setCameraOpen(false);
-        acceptAndUploadFile(capturedFile);
+        acceptAndUploadFile(capturedFile, 'camera');
       },
       'image/jpeg',
       0.88
@@ -285,6 +306,13 @@ export const IzinAttachmentField: React.FC<IzinAttachmentFieldProps> = ({
 
   const previewIsImage = isImageAttachment(selectedFile, uploadedMime);
   const activePreviewUrl = uploadedUrl || localPreviewUrl;
+  const canPickFromDevice = allowGallery || allowFile;
+  const fileInputAccept =
+    allowGallery && allowFile
+      ? '.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*'
+      : allowGallery
+        ? 'image/*'
+        : '.pdf,application/pdf';
 
   return (
     <div className="tp-input-group">
@@ -297,16 +325,25 @@ export const IzinAttachmentField: React.FC<IzinAttachmentFieldProps> = ({
         }}
       >
         <label className="tp-input-label" style={{ marginBottom: 0 }}>
-          Lampiran Dokumen <span style={{ fontWeight: 500, color: '#64748B' }}>(Opsional)</span>
+          Lampiran Dokumen{' '}
+          <span style={{ fontWeight: required ? 700 : 500, color: required ? '#B90101' : '#64748B' }}>
+            {required ? '(Wajib)' : '(Opsional)'}
+          </span>
         </label>
-        <span style={{ fontSize: '11px', color: '#64748B' }}>PDF / Foto maks. 10 MB</span>
+        <span style={{ fontSize: '11px', color: '#64748B' }}>
+          {allowFile && allowGallery
+            ? 'PDF / Foto maks. 10 MB'
+            : allowFile
+              ? 'PDF maks. 10 MB'
+              : 'Foto maks. 10 MB'}
+        </span>
       </div>
 
       {/* Hidden inputs for file picker and fallback native device camera */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*"
+        accept={fileInputAccept}
         onChange={handleFileInputChange}
         style={{ display: 'none' }}
         aria-label="Input file lampiran izin"
@@ -316,67 +353,73 @@ export const IzinAttachmentField: React.FC<IzinAttachmentFieldProps> = ({
         type="file"
         accept="image/*"
         capture="environment"
-        onChange={handleFileInputChange}
+        onChange={(e) => acceptAndUploadFile(e.target.files?.[0], 'camera')}
         style={{ display: 'none' }}
         aria-label="Input kamera perangkat"
       />
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '10px',
-          marginTop: '6px',
-        }}
-      >
-        <button
-          type="button"
-          onClick={handleOpenCamera}
-          disabled={disabled || uploading}
+      {(allowCamera || canPickFromDevice) && (
+        <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '10px 12px',
-            borderRadius: '12px',
-            border: '1.5px solid #B90101',
-            background: '#FEF2F2',
-            color: '#B90101',
-            fontSize: '12.5px',
-            fontWeight: 700,
-            cursor: disabled || uploading ? 'not-allowed' : 'pointer',
-            opacity: disabled || uploading ? 0.65 : 1,
+            display: 'grid',
+            gridTemplateColumns: allowCamera && canPickFromDevice ? '1fr 1fr' : '1fr',
+            gap: '10px',
+            marginTop: '6px',
           }}
         >
-          <IonIcon icon={cameraOutline} style={{ fontSize: '17px' }} />
-          <span>Ambil Foto</span>
-        </button>
+          {allowCamera && (
+            <button
+              type="button"
+              onClick={handleOpenCamera}
+              disabled={disabled || uploading}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                border: '1.5px solid #B90101',
+                background: '#FEF2F2',
+                color: '#B90101',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                cursor: disabled || uploading ? 'not-allowed' : 'pointer',
+                opacity: disabled || uploading ? 0.65 : 1,
+              }}
+            >
+              <IonIcon icon={cameraOutline} style={{ fontSize: '17px' }} />
+              <span>Ambil Foto</span>
+            </button>
+          )}
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={disabled || uploading}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '10px 12px',
-            borderRadius: '12px',
-            border: '1px solid #CBD5E1',
-            background: '#FFFFFF',
-            color: '#0F172A',
-            fontSize: '12.5px',
-            fontWeight: 700,
-            cursor: disabled || uploading ? 'not-allowed' : 'pointer',
-            opacity: disabled || uploading ? 0.65 : 1,
-          }}
-        >
-          <IonIcon icon={cloudUploadOutline} style={{ fontSize: '17px', color: '#B90101' }} />
-          <span>Pilih File</span>
-        </button>
-      </div>
+          {canPickFromDevice && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={disabled || uploading}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                border: '1px solid #CBD5E1',
+                background: '#FFFFFF',
+                color: '#0F172A',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                cursor: disabled || uploading ? 'not-allowed' : 'pointer',
+                opacity: disabled || uploading ? 0.65 : 1,
+              }}
+            >
+              <IonIcon icon={cloudUploadOutline} style={{ fontSize: '17px', color: '#B90101' }} />
+              <span>Pilih File</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {selectedFile && (
         <div

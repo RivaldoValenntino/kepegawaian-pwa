@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { buildWebDeviceHeaders } from '../config/device';
 import { resolveApiBaseUrl } from '../config/env';
+import { ApiErrorTone, StructuredApiError } from '../types/api';
 
 let onUnauthorizedCallback: (() => void) | null = null;
 let tokenProvider: (() => string | null) | null = null;
@@ -71,4 +72,53 @@ export function extractApiErrorMessage(err: unknown, fallback = 'Terjadi kesalah
     return err.message.trim();
   }
   return fallback;
+}
+
+/**
+ * Typed API error preserving structured `reason` and severity `type` from backend responses.
+ */
+export class ApiTypedError extends Error {
+  readonly reason?: string;
+  readonly type?: ApiErrorTone;
+  readonly statusCode?: number;
+
+  constructor(detail: StructuredApiError) {
+    super(detail.message);
+    this.name = 'ApiTypedError';
+    this.reason = detail.reason;
+    this.type = detail.type;
+    this.statusCode = detail.statusCode;
+  }
+}
+
+export function extractStructuredApiError(
+  err: unknown,
+  fallback = 'Terjadi kesalahan pada server.'
+): StructuredApiError {
+  if (err instanceof ApiTypedError) {
+    return {
+      message: err.message || fallback,
+      reason: err.reason,
+      type: err.type,
+      statusCode: err.statusCode,
+    };
+  }
+
+  const message = extractApiErrorMessage(err, fallback);
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { reason?: string; type?: string } | undefined;
+    const rawType = typeof data?.type === 'string' ? data.type.trim().toLowerCase() : undefined;
+    const type: ApiErrorTone | undefined =
+      rawType === 'warning' || rawType === 'info' || rawType === 'error' ? rawType : undefined;
+    const reason =
+      typeof data?.reason === 'string' && data.reason.trim() ? data.reason.trim() : undefined;
+    return {
+      message,
+      reason,
+      type,
+      statusCode: err.response?.status,
+    };
+  }
+
+  return { message };
 }

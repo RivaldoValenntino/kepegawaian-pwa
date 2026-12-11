@@ -447,6 +447,23 @@ export interface AlasanIzinItem {
   attachment_required?: boolean;
 }
 
+export type ApiErrorTone = 'warning' | 'info' | 'error';
+
+export interface StructuredApiError {
+  message: string;
+  reason?: string;
+  type?: ApiErrorTone;
+  statusCode?: number;
+}
+
+export interface IzinAttachmentConfig {
+  mode?: string;
+  allow_camera?: boolean;
+  allow_gallery?: boolean;
+  allow_file?: boolean;
+  required?: boolean;
+}
+
 export interface IzinListItem {
   id: number | string;
   reason: string;
@@ -455,10 +472,94 @@ export interface IzinListItem {
   start_date: string;
   end_date: string;
   date: string;
-  status: string;
+  status: string | number;
   status_label?: string | null;
+  approved_by?: string | null;
+  approved_dt?: string | null;
+  approved_1?: string | null;
+  approved_2?: string | null;
+  approved_3?: string | null;
+  approve_1?: number | null;
+  approve_1_dt?: string | null;
+  approve_1_user?: string | null;
+  approve_2?: number | null;
+  approve_2_dt?: string | null;
+  approve_2_user?: string | null;
+  approve_3?: number | null;
+  approve_3_dt?: string | null;
+  approve_3_user?: string | null;
+  catatan_1?: string | null;
+  catatan_2?: string | null;
+  catatan_3?: string | null;
+  butuh_asman?: number;
+  pemohon_level?: number | null;
+  state?: number | string | null;
   file?: string | null;
   can_cancel?: boolean;
+}
+
+export interface IzinListBundle {
+  items: IzinListItem[];
+  form: AlasanIzinItem[];
+  attachmentConfig?: IzinAttachmentConfig;
+}
+
+export interface VerifikasiPengajuanItem {
+  id: number;
+  pgw_id: number;
+  nup: string;
+  nama: string;
+  jabatan: string;
+  alasan: string;
+  alasan_id?: number;
+  alasan_ket?: string | null;
+  alasan_kode?: string | null;
+  keterangan?: string | null;
+  tanggal_pengajuan?: string | null;
+  tanggal_awal?: string | null;
+  tanggal_akhir?: string | null;
+  lampiran?: string | null;
+  approve_1?: number | null;
+  approve_1_dt?: string | null;
+  approve_1_user?: string | null;
+  approve_1_nama?: string | null;
+  approved_1?: string | null;
+  approve_2?: number | null;
+  approve_2_dt?: string | null;
+  approve_2_user?: string | null;
+  approve_2_nama?: string | null;
+  approved_2?: string | null;
+  approve_3?: number | null;
+  approve_3_dt?: string | null;
+  approve_3_user?: string | null;
+  approve_3_nama?: string | null;
+  approved_3?: string | null;
+  catatan_1?: string | null;
+  catatan_2?: string | null;
+  catatan_3?: string | null;
+  status: number;
+  status_label: string;
+  state_button: number;
+  butuh_asman: number;
+  approval_level: number;
+  pemohon_level?: number | null;
+  is_final_rejected: number;
+  is_final_approved: number;
+  level?: number;
+  create_dt?: string | null;
+  update_dt?: string | null;
+}
+
+export interface VerifikasiPengajuanListResponse {
+  done: VerifikasiPengajuanItem[];
+  undone: VerifikasiPengajuanItem[];
+}
+
+export interface VerifikasiPengajuanFilterParams {
+  period: string;
+  searchNama?: string;
+  searchNup?: string;
+  alasanId?: number | null;
 }
 
 export interface KuotaCutiResponse {
