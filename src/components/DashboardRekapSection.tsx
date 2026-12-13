@@ -20,12 +20,23 @@ function formatRekapTime(value?: string | null): string {
   return trimmed;
 }
 
-function resolveBadgeStyle(statusText: string): {
+function resolveBadgeStyle(
+  statusText: string,
+  color?: string,
+  isRejected?: number
+): {
   label: string;
   bg: string;
   color: string;
 } {
   const upper = (statusText || '').trim().toUpperCase();
+  const colorUpper = (color || '').trim().toUpperCase();
+  if (Number(isRejected ?? 0) === 1 || upper.includes('DITOLAK') || upper.includes('TIDAK SAH')) {
+    return { label: upper || 'DITOLAK (ABSEN TIDAK SAH)', bg: '#FEE2E2', color: '#B91C1C' };
+  }
+  if (colorUpper === 'F2994A' || upper.includes('MENUNGGU VERIFIKASI')) {
+    return { label: upper || 'MENUNGGU VERIFIKASI', bg: '#FEF3C7', color: '#B45309' };
+  }
   if (!upper) {
     return { label: '-', bg: '#F1F5F9', color: '#475569' };
   }
@@ -397,7 +408,7 @@ export const DashboardRekapSection: React.FC<DashboardRekapSectionProps> = ({
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
                   {activeConfig.items.map((item: RekapKehadiranItem, idx: number) => {
-                    const badge = resolveBadgeStyle(item.status);
+                    const badge = resolveBadgeStyle(item.status, item.color, item.is_rejected);
                     return (
                       <div
                         key={`${item.raw_date || item.date}-${idx}`}
@@ -450,6 +461,20 @@ export const DashboardRekapSection: React.FC<DashboardRekapSectionProps> = ({
                           <div style={{ fontSize: '12px', color: '#475569' }}>
                             Waktu Masuk: {formatRekapTime(item.inpresent)} • Waktu Pulang:{' '}
                             {formatRekapTime(item.outpresent)}
+                          </div>
+                        )}
+                        {item.catatan_verifikasi && (
+                          <div
+                            style={{
+                              marginTop: '6px',
+                              padding: '5px 8px',
+                              borderRadius: '6px',
+                              background: '#FEF2F2',
+                              color: '#991B1B',
+                              fontSize: '11.5px',
+                            }}
+                          >
+                            Catatan Verifikasi: {item.catatan_verifikasi}
                           </div>
                         )}
                       </div>

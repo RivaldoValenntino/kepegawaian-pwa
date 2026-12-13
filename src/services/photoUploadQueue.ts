@@ -9,11 +9,20 @@ const DB_VERSION = 1;
 const MAX_ATTEMPTS = 5;
 
 type QueueListener = (items: PhotoQueueItem[]) => void;
+type QueueErrorListener = (message: string) => void;
 
 const listeners = new Set<QueueListener>();
+const errorListeners = new Set<QueueErrorListener>();
 let memoryQueue: PhotoQueueItem[] = [];
 let processing = false;
 let drainRequested = false;
+
+export function subscribePhotoQueueErrors(listener: QueueErrorListener): () => void {
+  errorListeners.add(listener);
+  return () => {
+    errorListeners.delete(listener);
+  };
+}
 
 function openQueueDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') {
@@ -132,6 +141,9 @@ async function uploadSingleItem(item: PhotoQueueItem): Promise<void> {
   const form = new FormData();
   form.append('type', item.type);
   form.append('method', item.method);
+  if (item.location !== undefined) {
+    form.append('location', String(item.location));
+  }
   form.append('latitude', String(item.latitude));
   form.append('longitude', String(item.longitude));
   form.append('precise_location', String(item.preciseLocation));
@@ -206,8 +218,25 @@ export async function processPhotoUploadQueue(onItemCompleted?: () => void): Pro
               lastError: msg,
             });
           } else {
-            // Server menolak/gagal memproses gambar (mis. Object Storage belum tersedia):
-            // abaikan error upload gambar dan bersihkan item agar antrean tidak tersangkut.
+            // Server menolak/gagal memproses gambar (mis. 400 foto luar belum lengkap atau storage error):
+            // beritahu subscriber error bila 400/403 lalu bersihkan item agar antrean tidak tersangkut.
+            const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+            const errData = axios.isAxiosError(err)
+              ? (err.response?.data as { code?: string; reason?: string; message?: string } | undefined)
+              : undefined;
+            const errCode = errData?.code || errData?.reason;
+            if (
+              status === 400 ||
+              status === 403 ||
+              errCode === 'OUTSIDE_THREE_PHOTOS_INCOMPLETE' ||
+              errCode === 'outside_three_photos_required'
+            ) {
+              const serverMsg = extractApiErrorMessage(
+                err,
+                'Upload foto presensi ditolak oleh server.'
+              );
+              errorListeners.forEach((cb) => cb(serverMsg));
+            }
             await deleteItem(item.id);
             onItemCompleted?.();
           }

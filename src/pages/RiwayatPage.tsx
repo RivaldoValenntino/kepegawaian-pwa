@@ -19,6 +19,7 @@ import { useHistory } from 'react-router-dom';
 import { AttendanceDetailSheet } from '../components/AttendanceDetailSheet';
 import { ImagePreviewModal } from '../components/ImagePreviewModal';
 import { MonthYearPicker } from '../components/MonthYearPicker';
+import { resolveAttendanceStatusBadge } from '../domain/attendanceStatusVisual';
 import { useServerClock } from '../hooks/useServerClock';
 import {
   formatMonthYearLabel,
@@ -178,7 +179,12 @@ export const RiwayatPage: React.FC = () => {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {items.map((item, idx) => {
-                  const isDanger = item.color?.toUpperCase() === 'EB5757';
+                  const statusVis = resolveAttendanceStatusBadge({
+                    status: item.status,
+                    color: item.color,
+                    isApprove: item.is_approve,
+                    isRejected: item.is_rejected,
+                  });
                   return (
                     <div
                       key={`${item.date}-${idx}`}
@@ -212,14 +218,29 @@ export const RiwayatPage: React.FC = () => {
                             fontWeight: 600,
                             padding: '4px 10px',
                             borderRadius: '999px',
-                            background: isDanger ? '#FEE2E2' : '#DCFCE7',
-                            color: isDanger ? '#DC2626' : '#15803D',
+                            background: statusVis.background,
+                            color: statusVis.color,
                             flexShrink: 0,
                           }}
                         >
-                          {item.status || '-'}
+                          {statusVis.label}
                         </span>
                       </div>
+
+                      {item.catatan_verifikasi && (
+                        <div
+                          style={{
+                            marginBottom: '8px',
+                            padding: '6px 9px',
+                            borderRadius: '8px',
+                            background: statusVis.isRejected ? '#FEF2F2' : '#FFFBEB',
+                            color: statusVis.isRejected ? '#991B1B' : '#92400E',
+                            fontSize: '11.5px',
+                          }}
+                        >
+                          Catatan Verifikasi: {item.catatan_verifikasi}
+                        </div>
+                      )}
 
                       <div
                         style={{

@@ -13,12 +13,6 @@ export function getCameraStepsForParams(params: CameraFlowParams): CameraStepDes
   if (params.location === 1) {
     return [{ key: 'face', number: 1, label: 'Foto Wajah' }];
   }
-  if (params.method === 'LEMBUR') {
-    return [
-      { key: 'face', number: 1, label: 'Foto Wajah' },
-      { key: 'kondisi', number: 2, label: 'Foto Lokasi' },
-    ];
-  }
   return [
     { key: 'face', number: 1, label: 'Foto Wajah' },
     { key: 'kondisi', number: 2, label: 'Foto Lokasi' },
@@ -47,7 +41,7 @@ export function getNextStepAfterFace(params: CameraFlowParams): 'anomali-submit'
 }
 
 export function getNextStepAfterKondisi(params: CameraFlowParams): 'surat' | 'submit' {
-  if (params.location === 0 && params.method === 'ABSEN') {
+  if (params.location === 0) {
     return 'surat';
   }
   return 'submit';

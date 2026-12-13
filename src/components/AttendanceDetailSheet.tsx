@@ -11,6 +11,7 @@ import {
 } from '@ionic/react';
 import { closeOutline } from 'ionicons/icons';
 import { AttendancePhotoSlot } from './AttendancePhoto';
+import { resolveAttendanceStatusBadge } from '../domain/attendanceStatusVisual';
 import { formatTimeNoSeconds, hasRealAttendanceTime } from '../lib/time';
 import { RiwayatAbsenItem, RiwayatLemburItem } from '../types/api';
 
@@ -34,7 +35,12 @@ export const AttendanceDetailSheet: React.FC<AttendanceDetailSheetProps> = ({
   }
 
   const item = detail.item;
-  const isDanger = item.color?.toUpperCase() === 'EB5757';
+  const statusVis = resolveAttendanceStatusBadge({
+    status: item.status,
+    color: item.color,
+    isApprove: item.is_approve,
+    isRejected: item.is_rejected,
+  });
 
   return (
     <IonModal isOpen={Boolean(detail)} onDidDismiss={onDismiss} className="tp-sheet-modal">
@@ -77,13 +83,29 @@ export const AttendanceDetailSheet: React.FC<AttendanceDetailSheetProps> = ({
                 fontWeight: 600,
                 padding: '4px 10px',
                 borderRadius: '999px',
-                background: isDanger ? '#FEE2E2' : '#DCFCE7',
-                color: isDanger ? '#DC2626' : '#15803D',
+                background: statusVis.background,
+                color: statusVis.color,
               }}
             >
-              {item.status || '-'}
+              {statusVis.label}
             </span>
           </div>
+
+          {item.catatan_verifikasi && (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                background: statusVis.isRejected ? '#FEF2F2' : '#FFFBEB',
+                border: `1px solid ${statusVis.isRejected ? '#FECACA' : '#FDE68A'}`,
+                color: statusVis.isRejected ? '#991B1B' : '#92400E',
+                fontSize: '12.5px',
+                lineHeight: 1.45,
+              }}
+            >
+              <strong>Catatan Verifikasi:</strong> {item.catatan_verifikasi}
+            </div>
+          )}
 
           <div className="tp-card-soft" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {detail.kind === 'ABSEN' && detail.item.office && (

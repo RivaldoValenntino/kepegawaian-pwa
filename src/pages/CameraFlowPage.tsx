@@ -263,12 +263,7 @@ export const CameraFlowPage: React.FC = () => {
       return;
     }
 
-    const returnStep: CameraFlowStep =
-      params.location === 0
-        ? params.method === 'ABSEN'
-          ? 'surat'
-          : 'kondisi'
-        : 'face';
+    const returnStep: CameraFlowStep = params.location === 0 ? 'surat' : 'face';
 
     setSubmitErrorMsg(null);
     setStep('submitting');
@@ -283,6 +278,18 @@ export const CameraFlowPage: React.FC = () => {
       const wib = getWibComponents(new Date(Date.now() + clockOffsetMs));
       const finalAnomaly = overrides?.anomaly ?? anomalyReason;
 
+      const resolvedLetterMeta = overrides?.letterMeta ?? letterMetaRef.current ?? letterFileMeta;
+      const resolvedKondisi =
+        overrides?.kondisi !== undefined ? overrides.kondisi : kondisiRef.current ?? kondisiDataUrl;
+      const resolvedLetter =
+        overrides?.letter !== undefined ? overrides.letter : letterRef.current ?? letterDataUrl;
+
+      if (params.location === 0 && (!resolvedFace || !resolvedKondisi || !resolvedLetter)) {
+        throw new Error(
+          'Presensi di luar kantor wajib melampirkan 3 foto lengkap: Foto Wajah, Foto Lokasi, dan Foto Surat Tugas/Izin.'
+        );
+      }
+
       const payload = buildAbsenUploadPayload({
         geoFix: fix,
         isWithinRadius: params.location === 1,
@@ -293,17 +300,13 @@ export const CameraFlowPage: React.FC = () => {
       });
 
       const result = await submitAbsenUpload(payload);
-      const resolvedLetterMeta = overrides?.letterMeta ?? letterMetaRef.current ?? letterFileMeta;
-      const resolvedKondisi =
-        overrides?.kondisi !== undefined ? overrides.kondisi : kondisiRef.current ?? kondisiDataUrl;
-      const resolvedLetter =
-        overrides?.letter !== undefined ? overrides.letter : letterRef.current ?? letterDataUrl;
 
       try {
         await enqueuePhotoUpload({
           id: `${params.method}_${params.type}_${Date.now()}`,
           method: params.method,
           type: params.type,
+          location: params.location,
           latitude: fix.latitude,
           longitude: fix.longitude,
           preciseLocation: payload.precise_location,
@@ -713,7 +716,6 @@ export const CameraFlowPage: React.FC = () => {
                   <span>{submitErrorMsg}</span>
                 </div>
                 {((step === 'surat' && Boolean(letterRef.current || letterDataUrl)) ||
-                  (step === 'kondisi' && params.method === 'LEMBUR' && Boolean(kondisiRef.current || kondisiDataUrl)) ||
                   (step === 'face' && Boolean(faceRef.current || faceDataUrl))) && (
                   <button
                     type="button"

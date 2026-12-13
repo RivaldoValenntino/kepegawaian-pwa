@@ -11,6 +11,7 @@ import {
   AttendanceTodayStatus,
   HeaderShiftResolution,
 } from '../domain/attendanceEvaluator';
+import { resolveAttendanceStatusBadge } from '../domain/attendanceStatusVisual';
 import { resolveValidPhotoUrl } from '../config/env';
 import { EvaluatedLocation } from '../lib/geo';
 import { formatTimeNoSeconds, hasRealAttendanceTime } from '../lib/time';
@@ -158,6 +159,47 @@ export const AttendanceCard: React.FC<AttendanceCardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Verification Rejected / Pending Outside Attendance Banner */}
+      {(() => {
+        const badge = resolveAttendanceStatusBadge({
+          status: todayStatus?.absentStatus,
+          color: todayStatus?.colorStatus,
+          isRejected: todayStatus?.isRejected ? 1 : 0,
+        });
+        if (!badge.isRejected && !badge.isPendingVerification) {
+          return null;
+        }
+        return (
+          <div
+            style={{
+              background: badge.background,
+              border: `1px solid ${badge.isRejected ? '#FECACA' : '#FDE68A'}`,
+              color: badge.color,
+              borderRadius: '12px',
+              padding: '10px 12px',
+              fontSize: '12px',
+              lineHeight: 1.45,
+              marginBottom: '12px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '8px',
+            }}
+          >
+            <IonIcon icon={informationCircleOutline} style={{ fontSize: '18px', flexShrink: 0, marginTop: '1px' }} />
+            <div>
+              <b>{badge.label}</b>
+              {todayStatus?.catatanVerifikasi ? (
+                <div style={{ marginTop: '2px' }}>Catatan: {todayStatus.catatanVerifikasi}</div>
+              ) : badge.isPendingVerification ? (
+                <div style={{ marginTop: '2px' }}>
+                  Presensi luar kantor Anda sedang menunggu verifikasi atasan.
+                </div>
+              ) : null}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Holiday / Weekend / Leave Block Notice */}
       {isBlockedDay && rules?.regular_absen_block_reason && (

@@ -41,6 +41,10 @@ export interface AttendanceTodayStatus {
   outphoto: string;
   isAbsenInRaw: number;
   isAbsenOutRaw: number;
+  isRejected?: boolean;
+  catatanVerifikasi?: string | null;
+  isRejectedLembur?: boolean;
+  catatanVerifikasiLembur?: string | null;
 }
 
 export interface AttendanceEligibility {
@@ -105,6 +109,10 @@ export function deriveTodayStatus(
     outphoto: info?.outphoto ?? '',
     isAbsenInRaw: isInDone ? 1 : 0,
     isAbsenOutRaw: isOutDone ? 1 : 0,
+    isRejected: Number(info?.is_rejected ?? 0) === 1,
+    catatanVerifikasi: info?.catatan_verifikasi ?? null,
+    isRejectedLembur: Number(info?.is_rejected_lembur ?? 0) === 1,
+    catatanVerifikasiLembur: info?.catatan_verifikasi_lembur ?? null,
   };
 }
 

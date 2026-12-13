@@ -1,4 +1,9 @@
-import { apiClient, extractApiErrorMessage } from '../lib/apiClient';
+import {
+  ApiTypedError,
+  apiClient,
+  extractApiErrorMessage,
+  extractStructuredApiError,
+} from '../lib/apiClient';
 import { APP_VERSION } from '../config/env';
 import { getOrCreateWebDeviceId, getStoredFcmToken } from './fcmService';
 import {
@@ -99,6 +104,7 @@ export async function submitAbsenUpload(payload: AbsenUploadRequest): Promise<Ab
         success?: boolean;
         message?: string;
         status?: string | number;
+        type?: string;
       }
     >('/api/v3/mobile/upload-presensi', payload);
 
@@ -107,11 +113,14 @@ export async function submitAbsenUpload(payload: AbsenUploadRequest): Promise<Ab
       typeof data === 'object' &&
       (data.error === true || data.success === false || data.status === 0)
     ) {
-      throw new Error(
-        typeof data.message === 'string' && data.message.trim()
-          ? data.message
-          : 'Gagal menyimpan data presensi ke server.'
-      );
+      throw new ApiTypedError({
+        message:
+          typeof data.message === 'string' && data.message.trim()
+            ? data.message
+            : 'Gagal menyimpan data presensi ke server.',
+        reason: typeof data.reason === 'string' ? data.reason : undefined,
+        statusCode: 400,
+      });
     }
 
     const rawStatus =
@@ -135,7 +144,9 @@ export async function submitAbsenUpload(payload: AbsenUploadRequest): Promise<Ab
       photo: data?.photo,
     };
   } catch (err) {
-    throw new Error(extractApiErrorMessage(err, 'Gagal mengirim data presensi ke server.'));
+    throw new ApiTypedError(
+      extractStructuredApiError(err, 'Gagal mengirim data presensi ke server.')
+    );
   }
 }
 

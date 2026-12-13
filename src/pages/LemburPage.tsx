@@ -27,6 +27,7 @@ import {
   AttendanceEligibility,
   evaluateAttendance,
 } from '../domain/attendanceEvaluator';
+import { resolveAttendanceStatusBadge } from '../domain/attendanceStatusVisual';
 import { prepareAttendanceCameraFlow } from '../domain/attendanceLauncher';
 import { useServerClock } from '../hooks/useServerClock';
 import {
@@ -262,26 +263,43 @@ export const LemburPage: React.FC = () => {
                     Status Lembur
                   </div>
                 </div>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    padding: '5px 10px',
-                    borderRadius: '999px',
-                    background: todayStatus?.isOvertimeOutDone
-                      ? '#DCFCE7'
-                      : todayStatus?.isOvertimeInDone
-                        ? '#FEF2F2'
-                        : '#F1F5F9',
-                    color: todayStatus?.isOvertimeOutDone
-                      ? '#15803D'
-                      : todayStatus?.isOvertimeInDone
-                        ? '#B90101'
-                        : '#475569',
-                  }}
-                >
-                  {todayStatus?.absentLemburStatus || 'Belum Presensi'}
-                </span>
+                {(() => {
+                  const todayLemburVis = resolveAttendanceStatusBadge({
+                    status: todayStatus?.absentLemburStatus,
+                    isRejected: todayStatus?.isRejectedLembur ? 1 : 0,
+                    fallbackLabel: 'Belum Presensi',
+                  });
+                  const badgeBg =
+                    todayLemburVis.isRejected || todayLemburVis.isPendingVerification
+                      ? todayLemburVis.background
+                      : todayStatus?.isOvertimeOutDone
+                        ? '#DCFCE7'
+                        : todayStatus?.isOvertimeInDone
+                          ? '#FEF2F2'
+                          : '#F1F5F9';
+                  const badgeColor =
+                    todayLemburVis.isRejected || todayLemburVis.isPendingVerification
+                      ? todayLemburVis.color
+                      : todayStatus?.isOvertimeOutDone
+                        ? '#15803D'
+                        : todayStatus?.isOvertimeInDone
+                          ? '#B90101'
+                          : '#475569';
+                  return (
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '5px 10px',
+                        borderRadius: '999px',
+                        background: badgeBg,
+                        color: badgeColor,
+                      }}
+                    >
+                      {todayStatus?.absentLemburStatus || 'Belum Presensi'}
+                    </span>
+                  );
+                })()}
               </div>
 
               {/* Clock */}
@@ -317,6 +335,28 @@ export const LemburPage: React.FC = () => {
               />
 
               {/* Allocation / Cross-day Helper Notice */}
+              {todayStatus?.isRejectedLembur && (
+                <div
+                  style={{
+                    background: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#991B1B',
+                    borderRadius: '10px',
+                    padding: '9px 11px',
+                    fontSize: '12px',
+                    marginBottom: '12px',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <b>{todayStatus.absentLemburStatus || 'Ditolak (Absen Tidak Sah)'}</b>
+                  {todayStatus.catatanVerifikasiLembur && (
+                    <div style={{ marginTop: '2px' }}>
+                      Catatan Verifikasi: {todayStatus.catatanVerifikasiLembur}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {todayStatus?.isOvertimeInDone && !todayStatus?.isOvertimeOutDone && (
                 <div className="tp-overnight-alert" style={{ marginBottom: '12px' }}>
                   <IonIcon icon={informationCircleOutline} style={{ fontSize: '18px', flexShrink: 0 }} />
@@ -455,56 +495,87 @@ export const LemburPage: React.FC = () => {
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {historyItems.map((item, idx) => (
-                  <div
-                    key={`${item.date}-${idx}`}
-                    className="tp-card-soft"
-                    onClick={() => setSelectedDetail(item)}
-                    role="button"
-                    style={{
-                      padding: '13px 14px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '12px',
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--tp-text-primary)' }}>
-                        {item.date}
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--tp-text-secondary)', marginTop: '4px' }}>
-                        Masuk:{' '}
-                        <b>
-                          {hasRealAttendanceTime(item.inpresent)
-                            ? formatTimeNoSeconds(item.inpresent)
-                            : '-'}
-                        </b>{' '}
-                        · Pulang:{' '}
-                        <b>
-                          {hasRealAttendanceTime(item.outpresent)
-                            ? formatTimeNoSeconds(item.outpresent)
-                            : '-'}
-                        </b>
-                      </div>
-                    </div>
-
-                    <span
+                {historyItems.map((item, idx) => {
+                  const statusVis = resolveAttendanceStatusBadge({
+                    status: item.status,
+                    color: item.color,
+                    isApprove: item.is_approve,
+                    isRejected: item.is_rejected,
+                    fallbackLabel: 'Lembur',
+                  });
+                  return (
+                    <div
+                      key={`${item.date}-${idx}`}
+                      className="tp-card-soft"
+                      onClick={() => setSelectedDetail(item)}
+                      role="button"
                       style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        padding: '4px 9px',
-                        borderRadius: '999px',
-                        background: '#DCFCE7',
-                        color: '#15803D',
-                        flexShrink: 0,
+                        padding: '13px 14px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
                       }}
                     >
-                      {item.status || 'Lembur'}
-                    </span>
-                  </div>
-                ))}
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '12px',
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--tp-text-primary)' }}>
+                            {item.date}
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--tp-text-secondary)', marginTop: '4px' }}>
+                            Masuk:{' '}
+                            <b>
+                              {hasRealAttendanceTime(item.inpresent)
+                                ? formatTimeNoSeconds(item.inpresent)
+                                : '-'}
+                            </b>{' '}
+                            · Pulang:{' '}
+                            <b>
+                              {hasRealAttendanceTime(item.outpresent)
+                                ? formatTimeNoSeconds(item.outpresent)
+                                : '-'}
+                            </b>
+                          </div>
+                        </div>
+
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            padding: '4px 9px',
+                            borderRadius: '999px',
+                            background: statusVis.background,
+                            color: statusVis.color,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {statusVis.label}
+                        </span>
+                      </div>
+
+                      {item.catatan_verifikasi && (
+                        <div
+                          style={{
+                            padding: '6px 9px',
+                            borderRadius: '8px',
+                            background: statusVis.isRejected ? '#FEF2F2' : '#FFFBEB',
+                            color: statusVis.isRejected ? '#991B1B' : '#92400E',
+                            fontSize: '11.5px',
+                          }}
+                        >
+                          Catatan Verifikasi: {item.catatan_verifikasi}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

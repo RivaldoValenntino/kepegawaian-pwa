@@ -8,6 +8,7 @@ import { BerkasPage } from './pages/BerkasPage';
 import { CameraFlowPage } from './pages/CameraFlowPage';
 import { DataDiriPage } from './pages/DataDiriPage';
 import { InfoGajiPage } from './pages/InfoGajiPage';
+import { IzinAbsenLuarPage } from './pages/IzinAbsenLuarPage';
 import { IzinPage } from './pages/IzinPage';
 import { LemburPage } from './pages/LemburPage';
 import { LoginPage } from './pages/LoginPage';
@@ -16,13 +17,18 @@ import { PengumumanPage } from './pages/PengumumanPage';
 import { RiwayatPage } from './pages/RiwayatPage';
 import { StaffAttendancePage } from './pages/StaffAttendancePage';
 import { TabsShell } from './pages/TabsShell';
+import { VerifikasiAbsenLemburPage } from './pages/VerifikasiAbsenLemburPage';
+import { VerifikasiAbsenLuarPage } from './pages/VerifikasiAbsenLuarPage';
 import { VerifikasiPengajuanPage } from './pages/VerifikasiPengajuanPage';
 import { WelcomePage } from './pages/WelcomePage';
 import {
   listenForegroundFcmMessages,
   syncGrantedFcmTokenSilently,
 } from './services/fcmService';
-import { processPhotoUploadQueue } from './services/photoUploadQueue';
+import {
+  processPhotoUploadQueue,
+  subscribePhotoQueueErrors,
+} from './services/photoUploadQueue';
 import { useAttendanceStore } from './stores/attendanceStore';
 import { useAuthStore } from './stores/authStore';
 import { initPwaListeners, usePwaStore } from './stores/pwaStore';
@@ -99,6 +105,12 @@ export const App: React.FC = () => {
       }
     });
 
+    const unsubQueueErr = subscribePhotoQueueErrors((msg) => {
+      if (msg) {
+        setPushToast(msg);
+      }
+    });
+
     const handleOnline = () => {
       void processPhotoUploadQueue();
       void syncGrantedFcmTokenSilently();
@@ -107,6 +119,7 @@ export const App: React.FC = () => {
     return () => {
       active = false;
       window.removeEventListener('online', handleOnline);
+      unsubQueueErr();
       if (unsubForeground) unsubForeground();
     };
   }, [token]);
@@ -131,6 +144,9 @@ export const App: React.FC = () => {
           <PrivateRoute exact path="/informasi-gaji" component={InfoGajiPage} />
           <PrivateRoute exact path="/pengajuan-izin" component={IzinPage} />
           <PrivateRoute exact path="/verifikasi-pengajuan" component={VerifikasiPengajuanPage} />
+          <PrivateRoute exact path="/verifikasi-absen-luar" component={VerifikasiAbsenLuarPage} />
+          <PrivateRoute exact path="/verifikasi-absen-lembur" component={VerifikasiAbsenLemburPage} />
+          <PrivateRoute exact path="/izin-absen-luar" component={IzinAbsenLuarPage} />
           <PrivateRoute exact path="/berkas-pegawai" component={BerkasPage} />
           <PrivateRoute exact path="/notifikasi" component={NotifikasiPage} />
           <PrivateRoute exact path="/camera-flow" component={CameraFlowPage} />

@@ -70,8 +70,23 @@ const ROUTE_MAP: Record<string, string> = {
   '/VERIFIKASI-CUTI': '/verifikasi-pengajuan',
   'VERIFIKASI-IZIN': '/verifikasi-pengajuan',
   '/VERIFIKASI-IZIN': '/verifikasi-pengajuan',
+  'VERIFIKASI-ABSEN-LUAR': '/verifikasi-absen-luar',
+  VERIFIKASI_ABSEN_LUAR: '/verifikasi-absen-luar',
+  '/VERIFIKASI-ABSEN-LUAR': '/verifikasi-absen-luar',
+  '/VERIFIKASI_ABSEN_LUAR': '/verifikasi-absen-luar',
+  'VERIFIKASI-ABSEN-LEMBUR': '/verifikasi-absen-lembur',
+  VERIFIKASI_ABSEN_LEMBUR: '/verifikasi-absen-lembur',
+  '/VERIFIKASI-ABSEN-LEMBUR': '/verifikasi-absen-lembur',
+  '/VERIFIKASI_ABSEN_LEMBUR': '/verifikasi-absen-lembur',
+  'IZIN-ABSEN-LUAR': '/izin-absen-luar',
+  IZIN_ABSEN_LUAR: '/izin-absen-luar',
+  '/IZIN-ABSEN-LUAR': '/izin-absen-luar',
+  '/IZIN_ABSEN_LUAR': '/izin-absen-luar',
   DASHBOARD: '/tabs/beranda',
   '/DASHBOARD': '/tabs/beranda',
+  HOME: '/tabs/beranda',
+  '/': '/tabs/beranda',
+  '/TABS/BERANDA': '/tabs/beranda',
   AKUN: '/tabs/akun',
   '/AKUN': '/tabs/akun',
   'GANTI-PASSWORD': '/tabs/akun?modal=change-password',
@@ -113,10 +128,13 @@ export function resolveFallbackMenuSvg(navigation?: string | null): string {
   if (upper.includes('PENGUMUMAN')) {
     return '/assets/ic_pengumuman_perusahaan.svg';
   }
-  if (upper.includes('IZIN') || upper.includes('CUTI')) {
+  if (upper.includes('LEMBUR')) {
+    return '/assets/ic_riwayat_absen.svg';
+  }
+  if (upper.includes('IZIN') || upper.includes('CUTI') || upper.includes('ABSEN_LUAR') || upper.includes('ABSEN-LUAR')) {
     return '/assets/ic_pengajuan_izin.svg';
   }
-  if (upper.includes('RIWAYAT') || upper.includes('LEMBUR')) {
+  if (upper.includes('RIWAYAT')) {
     return '/assets/ic_riwayat_absen.svg';
   }
   return '/assets/ic_file.svg';

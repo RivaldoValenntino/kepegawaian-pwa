@@ -162,6 +162,13 @@ export interface AbsentInformationResponse {
   absent_status: string;
   absent_lembur_status: string;
   color_status: string;
+  is_approve?: number | null;
+  is_rejected?: number;
+  catatan_verifikasi?: string | null;
+  is_rejected_lembur?: number;
+  catatan_verifikasi_lembur?: string | null;
+  is_lokasi_masuk?: number;
+  is_lokasi_pulang?: number;
   is_absen_in: number;
   is_absen_out: number;
   is_absen_lembur_in: number;
@@ -233,6 +240,11 @@ export interface RiwayatAbsenItem {
   kelainan_masuk?: string;
   kelainan_pulang?: string;
   color: string;
+  is_approve?: number | null;
+  is_rejected?: number;
+  catatan_verifikasi?: string | null;
+  is_lokasi_masuk?: number;
+  is_lokasi_pulang?: number;
 }
 
 export interface RiwayatLemburItem {
@@ -245,6 +257,11 @@ export interface RiwayatLemburItem {
   inmedia?: string;
   outmedia?: string;
   color: string;
+  is_approve?: number | null;
+  is_rejected?: number;
+  catatan_verifikasi?: string | null;
+  is_lokasi_masuk?: number;
+  is_lokasi_pulang?: number;
 }
 
 export interface RefKelainanItem {
@@ -268,6 +285,7 @@ export interface PhotoQueueItem {
   id: string;
   method: AttendanceMethod;
   type: AttendanceTypeCode;
+  location?: 0 | 1;
   latitude: number;
   longitude: number;
   preciseLocation: number;
@@ -306,6 +324,9 @@ export interface RekapKehadiranItem {
   inpresent?: string;
   outpresent?: string;
   description?: string;
+  color?: string;
+  is_rejected?: number;
+  catatan_verifikasi?: string | null;
 }
 
 export interface RekapKehadiranData {
@@ -396,6 +417,9 @@ export interface StaffAttendanceItem {
   inphoto: string;
   outphoto: string;
   color: string;
+  is_approve?: number | null;
+  is_rejected?: number;
+  catatan_verifikasi?: string | null;
   detail_items?: PegawaiDataLabelValue[];
 }
 
@@ -571,4 +595,162 @@ export interface KuotaCutiResponse {
   cuti_terpakai?: number | string;
   keterangan?: string;
   [key: string]: unknown;
+}
+
+export interface VerifikasiAbsenLuarItem {
+  id: number;
+  id_absensi?: number;
+  pgw_id?: number;
+  name: string;
+  nup?: string;
+  jabatan?: string;
+  level?: number | null;
+  sumber?: 'reguler' | 'shift' | string;
+  reason?: string;
+  time: string;
+  time_out?: string;
+  date: string;
+  raw_date?: string;
+  media?: string | null;
+  media_out?: string | null;
+  status: string;
+  ket_absen?: string;
+  color?: string;
+  is_lokasi_masuk?: number;
+  is_lokasi_pulang?: number;
+  is_approve: number;
+  is_approve_absen_luar?: number;
+  is_rejected: number;
+  catatan_verifikasi?: string | null;
+  rejected_at?: string | null;
+  user_approve_absen_luar?: string | null;
+  latitude?: string;
+  longitude?: string;
+  photo?: string;
+  photo_location?: string;
+  photo_letter?: string;
+  status_out?: string;
+  color_out?: string;
+  latitude_out?: string;
+  longitude_out?: string;
+  photo_out?: string;
+  photo_location_out?: string;
+  photo_letter_out?: string;
+}
+
+export interface VerifikasiAbsenLuarListResponse {
+  done: VerifikasiAbsenLuarItem[];
+  undone: VerifikasiAbsenLuarItem[];
+  rejected: VerifikasiAbsenLuarItem[];
+}
+
+export interface VerifikasiAbsenLemburItem {
+  id: number;
+  pgw_id?: number;
+  nup?: string;
+  name: string;
+  nama_pegawai?: string;
+  jabatan?: string;
+  level?: number | null;
+  date: string;
+  raw_date?: string;
+  tanggal_pulang?: string;
+  reason?: string;
+  alasan_kode?: string;
+  description?: string;
+  approved_1?: string;
+  approve_1?: number | null;
+  is_approve: number;
+  is_rejected: number;
+  catatan_verifikasi?: string | null;
+  rejected_at?: string | null;
+  user_approve?: string | null;
+  is_lokasi_masuk?: number;
+  is_lokasi_pulang?: number;
+  is_outside?: boolean;
+  status: string;
+  state?: number;
+  time: string;
+  time_out?: string;
+  media?: string | null;
+  media_out?: string | null;
+  color?: string;
+  latitude?: string;
+  longitude?: string;
+  photo?: string;
+  photo_location?: string;
+  photo_letter?: string;
+  status_out?: string;
+  color_out?: string;
+  latitude_out?: string;
+  longitude_out?: string;
+  photo_out?: string;
+  photo_location_out?: string;
+  photo_letter_out?: string;
+}
+
+export interface VerifikasiAbsenLemburListResponse {
+  list: VerifikasiAbsenLemburItem[];
+  done: VerifikasiAbsenLemburItem[];
+  undone: VerifikasiAbsenLemburItem[];
+  rejected: VerifikasiAbsenLemburItem[];
+  is_lembur_wajib_verifikasi?: boolean;
+}
+
+export interface IzinAbsenLuarItem {
+  pgw_id: number;
+  nup: string;
+  nama: string;
+  jabatan: string;
+  level?: number | null;
+  dept_name?: string;
+  subdept_name?: string;
+  penempatan?: string;
+  dasar: number;
+  efektif: number;
+  sumber: string;
+  rule_id?: number | null;
+  rule_nilai?: number | null;
+  oleh_sdm?: number;
+  oleh_nama?: string | null;
+  sdm_terkunci?: number;
+  berlaku_mulai?: string | null;
+  berlaku_sampai?: string | null;
+  alasan?: string | null;
+  efektif_istirahat?: number;
+  sumber_istirahat?: string;
+  rule_id_istirahat?: number | null;
+  rule_nilai_istirahat?: number | null;
+  oleh_sdm_istirahat?: number;
+  oleh_nama_istirahat?: string | null;
+  sdm_terkunci_istirahat?: number;
+  berlaku_mulai_istirahat?: string | null;
+  berlaku_sampai_istirahat?: string | null;
+  alasan_istirahat?: string | null;
+  can_manage: boolean;
+  alasan_tidak_bisa_ubah?: string | null;
+  sumber_wewenang?: string;
+}
+
+export interface IzinAbsenLuarListResponse {
+  is_sdm: boolean;
+  can_grant_master_sdm?: boolean;
+  items: IzinAbsenLuarItem[];
+}
+
+export interface IzinAbsenLuarSetPayload {
+  pgw_id: number;
+  nilai: 0 | 1;
+  mulai?: string | null;
+  sampai?: string | null;
+  alasan?: string | null;
+  jenis: 'SEMUA' | 'ISTIRAHAT';
+}
+
+export interface IzinAbsenLuarMutationResponse {
+  status: number;
+  success?: boolean;
+  pesan: string;
+  message?: string;
+  rule_id?: number | null;
 }

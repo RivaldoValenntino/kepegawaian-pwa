@@ -18,6 +18,7 @@ import { closeOutline, logInOutline, logOutOutline, peopleOutline } from 'ionico
 import { AttendancePhotoSlot } from '../components/AttendancePhoto';
 import { ImagePreviewModal } from '../components/ImagePreviewModal';
 import { SubpageHeader } from '../components/SubpageHeader';
+import { resolveAttendanceStatusBadge } from '../domain/attendanceStatusVisual';
 import { useServerClock } from '../hooks/useServerClock';
 import { formatTimeNoSeconds, hasRealAttendanceTime } from '../lib/time';
 import { fetchStaffAttendance } from '../services/menuService';
@@ -123,7 +124,12 @@ export const StaffAttendancePage: React.FC = () => {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {items.map((item, idx) => {
-                  const isDanger = item.color?.toUpperCase() === 'EB5757';
+                  const statusVis = resolveAttendanceStatusBadge({
+                    status: item.status,
+                    color: item.color,
+                    isApprove: item.is_approve,
+                    isRejected: item.is_rejected,
+                  });
                   return (
                     <div
                       key={`${item.nup}-${item.date}-${idx}`}
@@ -157,14 +163,29 @@ export const StaffAttendancePage: React.FC = () => {
                             fontWeight: 600,
                             padding: '4px 9px',
                             borderRadius: '999px',
-                            background: isDanger ? '#FEE2E2' : '#DCFCE7',
-                            color: isDanger ? '#DC2626' : '#15803D',
+                            background: statusVis.background,
+                            color: statusVis.color,
                             flexShrink: 0,
                           }}
                         >
-                          {item.status || '-'}
+                          {statusVis.label}
                         </span>
                       </div>
+
+                      {item.catatan_verifikasi && (
+                        <div
+                          style={{
+                            marginBottom: '8px',
+                            padding: '6px 9px',
+                            borderRadius: '8px',
+                            background: statusVis.isRejected ? '#FEF2F2' : '#FFFBEB',
+                            color: statusVis.isRejected ? '#991B1B' : '#92400E',
+                            fontSize: '11.5px',
+                          }}
+                        >
+                          Catatan Verifikasi: {item.catatan_verifikasi}
+                        </div>
+                      )}
 
                       <div
                         style={{
@@ -224,6 +245,20 @@ export const StaffAttendancePage: React.FC = () => {
                 <div className="tp-card-soft" style={{ padding: '14px' }}>
                   <div style={{ fontSize: '15px', fontWeight: 700 }}>{selected.name}</div>
                   <div style={{ fontSize: '12px', color: 'var(--tp-text-muted)' }}>{selected.date}</div>
+                  {selected.catatan_verifikasi && (
+                    <div
+                      style={{
+                        marginTop: '8px',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: selected.is_rejected === 1 ? '#FEF2F2' : '#FFFBEB',
+                        color: selected.is_rejected === 1 ? '#991B1B' : '#92400E',
+                        fontSize: '12px',
+                      }}
+                    >
+                      <strong>Catatan Verifikasi:</strong> {selected.catatan_verifikasi}
+                    </div>
+                  )}
                 </div>
 
                 <div className="tp-card-soft" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>

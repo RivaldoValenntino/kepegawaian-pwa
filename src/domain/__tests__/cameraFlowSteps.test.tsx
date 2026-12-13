@@ -45,6 +45,7 @@ describe('cameraFlowSteps', () => {
     expect(getCameraStepsForParams(makeParams({ location: 0, method: 'LEMBUR' })).map((s) => s.label)).toEqual([
       'Foto Wajah',
       'Foto Lokasi',
+      'Foto Surat',
     ]);
   });
 
@@ -76,7 +77,8 @@ describe('cameraFlowSteps', () => {
     );
 
     expect(getNextStepAfterKondisi(makeParams({ location: 0, method: 'ABSEN' }))).toBe('surat');
-    expect(getNextStepAfterKondisi(makeParams({ location: 0, method: 'LEMBUR' }))).toBe('submit');
+    expect(getNextStepAfterKondisi(makeParams({ location: 0, method: 'LEMBUR' }))).toBe('surat');
+    expect(getNextStepAfterKondisi(makeParams({ location: 1, method: 'LEMBUR' }))).toBe('submit');
 
     expect(getPreviousStep('surat')).toBe('kondisi');
     expect(getPreviousStep('kondisi')).toBe('face');
@@ -427,5 +429,75 @@ describe('CameraFlowPage outside-office flow UI', () => {
       const pending = await getPendingPhotoUploads();
       expect(pending.find((i) => i.id === 'test-ignore-storage')).toBeUndefined();
     });
+  });
+
+  it('requires all 3 photos (Wajah, Lokasi, Surat) for outside-office LEMBUR and sends location=0 in upload-foto', async () => {
+    await clearPhotoUploadQueue();
+    saveCameraFlowParams(makeParams({ location: 0, method: 'LEMBUR' }));
+
+    useAttendanceStore.setState({
+      geoFix: {
+        latitude: -6.48,
+        longitude: 106.82,
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+        speedAccuracy: null,
+        headingAccuracy: null,
+        timestamp: Date.now(),
+      },
+      lastUploadResult: null,
+    });
+
+    vi.spyOn(useAttendanceStore.getState(), 'refreshAll').mockResolvedValue(undefined as never);
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
+      data: { error: false, status: 'Presensi Lembur Berhasil' },
+    } as never);
+
+    const { container, getByText } = render(
+      <MemoryRouter initialEntries={['/camera-flow']}>
+        <CameraFlowPage />
+      </MemoryRouter>
+    );
+
+    const videoEl = container.querySelector('video')!;
+    Object.defineProperty(videoEl, 'videoWidth', { value: 640, configurable: true });
+    Object.defineProperty(videoEl, 'videoHeight', { value: 480, configurable: true });
+
+    // Step 1 -> Step 2
+    fireEvent.click(getByText('Ambil Foto Wajah'));
+    await waitFor(() => expect(container.textContent).toContain('Foto Lokasi Saat Ini'));
+
+    // Step 2 -> Step 3 (must go to Foto Surat, NOT auto-submit)
+    fireEvent.click(getByText('Ambil Foto Lokasi'));
+    await waitFor(() => expect(container.textContent).toContain('Foto / Unggah Surat'));
+    expect(postSpy).not.toHaveBeenCalled();
+
+    // Step 3 -> submit + upload-foto with location=0 and all 3 files
+    fireEvent.click(getByText('Ambil Foto Surat'));
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith(
+        '/api/v3/mobile/upload-presensi',
+        expect.objectContaining({ method: 'LEMBUR', location: 0 })
+      );
+      expect(postSpy).toHaveBeenCalledWith(
+        '/api/v3/mobile/upload-foto',
+        expect.any(FormData),
+        expect.objectContaining({ headers: { 'Content-Type': 'multipart/form-data' } })
+      );
+    });
+
+    const uploadPhotoCall = postSpy.mock.calls.find((c) => c[0] === '/api/v3/mobile/upload-foto');
+    expect(uploadPhotoCall).toBeDefined();
+    const sentForm = uploadPhotoCall![1] as FormData;
+    expect(sentForm.get('method')).toBe('LEMBUR');
+    expect(sentForm.get('location')).toBe('0');
+    expect(sentForm.get('filename_image')).toBeTruthy();
+    expect(sentForm.get('filename_location')).toBeTruthy();
+    expect(sentForm.get('filename_letter')).toBeTruthy();
+
+    await clearPhotoUploadQueue();
   });
 });

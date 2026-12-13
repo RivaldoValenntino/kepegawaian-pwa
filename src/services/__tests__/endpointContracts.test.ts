@@ -15,6 +15,19 @@ import {
 } from '../historyService';
 import { fetchPengumumanList } from '../menuService';
 import { clearPhotoUploadQueue, enqueuePhotoUpload } from '../photoUploadQueue';
+import {
+  approveVerifikasiAbsenLembur,
+  approveVerifikasiAbsenLuar,
+  batalIzinAbsenLuarRule,
+  fetchIzinAbsenLuarList,
+  fetchVerifikasiAbsenLemburList,
+  fetchVerifikasiAbsenLuarList,
+  rejectVerifikasiAbsenLembur,
+  rejectVerifikasiAbsenLuar,
+  setIzinAbsenLuarRule,
+  unverifyVerifikasiAbsenLembur,
+  unverifyVerifikasiAbsenLuar,
+} from '../verifikasiService';
 
 describe('PWA service endpoint contracts against Kahuripan v3 API', () => {
   afterEach(async () => {
@@ -154,5 +167,93 @@ describe('PWA service endpoint contracts against Kahuripan v3 API', () => {
         device_id: getOrCreateWebDeviceId(),
       })
     );
+  });
+
+  it('calls verifikasi-absen-luar, verifikasi-absen-lembur, and izin-absen-luar v3 endpoints with expected payloads', async () => {
+    const getSpy = vi
+      .spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({ data: { done: [], undone: [], rejected: [] } })
+      .mockResolvedValueOnce({ data: { list: [], done: [], undone: [], rejected: [], is_lembur_wajib_verifikasi: true } })
+      .mockResolvedValueOnce({ data: { is_sdm: true, can_grant_master_sdm: true, items: [] } });
+
+    const postSpy = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValue({ data: { code: 200, status: 1, success: true, message: 'OK', pesan: 'OK' } });
+
+    await fetchVerifikasiAbsenLuarList('202612');
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v3/mobile/verifikasi-absen-luar/list', {
+      params: { period: '202612' },
+    });
+
+    await fetchVerifikasiAbsenLemburList('202612');
+    expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v3/mobile/verifikasi-absen-lembur/list', {
+      params: { period: '202612' },
+    });
+
+    await fetchIzinAbsenLuarList('Budi');
+    expect(getSpy).toHaveBeenNthCalledWith(3, '/api/v3/mobile/izin-absen-luar/list', {
+      params: { q: 'Budi' },
+    });
+
+    await approveVerifikasiAbsenLuar({ id: 10, sumber: 'shift', catatan: 'Valid' });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/verifikasi-absen-luar/insert', {
+      id: 10,
+      status: 1,
+      sumber: 'shift',
+      catatan: 'Valid',
+    });
+
+    await rejectVerifikasiAbsenLuar({ id: 10, sumber: 'shift', catatan: 'Surat buram' });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/verifikasi-absen-luar/reject', {
+      id: 10,
+      sumber: 'shift',
+      catatan: 'Surat buram',
+    });
+
+    await unverifyVerifikasiAbsenLuar({ id: 10, sumber: 'shift' });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/verifikasi-absen-luar/unverify', {
+      id: 10,
+      sumber: 'shift',
+    });
+
+    await approveVerifikasiAbsenLembur({ id: 20, catatan: 'OK' });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/verifikasi-absen-lembur/insert', {
+      id: 20,
+      status: 1,
+      catatan: 'OK',
+    });
+
+    await rejectVerifikasiAbsenLembur({ id: 20, catatan: 'Tidak sesuai' });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/verifikasi-absen-lembur/reject', {
+      id: 20,
+      catatan: 'Tidak sesuai',
+    });
+
+    await unverifyVerifikasiAbsenLembur({ id: 20 });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/verifikasi-absen-lembur/unverify', {
+      id: 20,
+    });
+
+    await setIzinAbsenLuarRule({
+      pgw_id: 55,
+      nilai: 1,
+      mulai: '2026-12-13',
+      sampai: '2026-12-20',
+      alasan: 'Tugas lapangan',
+      jenis: 'SEMUA',
+    });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/izin-absen-luar/set', {
+      pgw_id: 55,
+      nilai: 1,
+      mulai: '2026-12-13',
+      sampai: '2026-12-20',
+      alasan: 'Tugas lapangan',
+      jenis: 'SEMUA',
+    });
+
+    await batalIzinAbsenLuarRule({ rule_id: 99 });
+    expect(postSpy).toHaveBeenCalledWith('/api/v3/mobile/izin-absen-luar/batal', {
+      rule_id: 99,
+    });
   });
 });

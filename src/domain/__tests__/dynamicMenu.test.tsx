@@ -113,6 +113,38 @@ describe('menuNavigator', () => {
       kind: 'route',
       path: '/berkas-pegawai',
     });
+    expect(resolveDynamicMenuTarget('VERIFIKASI-ABSEN-LUAR')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-absen-luar',
+    });
+    expect(resolveDynamicMenuTarget('VERIFIKASI_ABSEN_LUAR')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-absen-luar',
+    });
+    expect(resolveDynamicMenuTarget('/verifikasi-absen-luar')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-absen-luar',
+    });
+    expect(resolveDynamicMenuTarget('VERIFIKASI-ABSEN-LEMBUR')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-absen-lembur',
+    });
+    expect(resolveDynamicMenuTarget('VERIFIKASI_ABSEN_LEMBUR')).toEqual({
+      kind: 'route',
+      path: '/verifikasi-absen-lembur',
+    });
+    expect(resolveDynamicMenuTarget('IZIN-ABSEN-LUAR')).toEqual({
+      kind: 'route',
+      path: '/izin-absen-luar',
+    });
+    expect(resolveDynamicMenuTarget('IZIN_ABSEN_LUAR')).toEqual({
+      kind: 'route',
+      path: '/izin-absen-luar',
+    });
+    expect(resolveDynamicMenuTarget('/')).toEqual({
+      kind: 'route',
+      path: '/tabs/beranda',
+    });
     expect(resolveDynamicMenuTarget('browser://tirta.co.id/portal')).toEqual({
       kind: 'external',
       url: 'https://tirta.co.id/portal',
