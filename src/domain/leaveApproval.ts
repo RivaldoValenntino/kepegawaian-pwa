@@ -33,6 +33,8 @@ export interface LeaveApprovalSource {
 
 export interface LeaveApprovalStep {
   level: 3 | 2 | 1;
+  shortLabel: 'Asmen' | 'Manajer' | 'SDM';
+  shortStatus: string;
   title: string;
   text: string;
   note?: string | null;
@@ -76,6 +78,38 @@ export function resolveLeaveStatusVisual(
     background: '#FEF3C7',
     color: '#B45309',
   };
+}
+
+/**
+ * Enhances a pending badge label with progress ratio like `"Menunggu (2/3)"` when present in `statusRaw`.
+ */
+export function formatLeaveBadgeWithProgress(
+  visual: LeaveStatusVisual,
+  statusRaw?: number | string | null
+): string {
+  if (visual.tone !== 'pending' || statusRaw === null || statusRaw === undefined) {
+    return visual.label;
+  }
+  const match = String(statusRaw).match(/(\d+\/\d+)/);
+  if (!match || visual.label.includes(match[1])) {
+    return visual.label;
+  }
+  return `${visual.label} (${match[1]})`;
+}
+
+function resolveShortStepStatus(tone: ApprovalStepTone, isSdm = false): string {
+  switch (tone) {
+    case 'approved':
+      return isSdm ? 'Diproses' : 'Disetujui';
+    case 'rejected':
+      return 'Ditolak';
+    case 'skipped':
+      return 'Dilewati';
+    case 'in_progress':
+      return 'Diproses';
+    default:
+      return 'Menunggu';
+  }
 }
 
 function resolveStepTone(decision: number | null | undefined, rawText: string): ApprovalStepTone {
@@ -152,29 +186,79 @@ export function buildLeaveApprovalSteps(item: LeaveApprovalSource): LeaveApprova
       true
     );
 
+  const tone3 = resolveStepTone(item.approve_3, step3Text);
+  const tone2 = resolveStepTone(item.approve_2, step2Text);
+  const tone1 = resolveStepTone(item.approve_1, step1Text);
+
   return [
     {
       level: 3,
+      shortLabel: 'Asmen',
+      shortStatus: resolveShortStepStatus(tone3),
       title: 'Tahap 1 — Asisten Manajer',
       text: step3Text,
       note: item.catatan_3?.trim() || null,
-      tone: resolveStepTone(item.approve_3, step3Text),
+      tone: tone3,
     },
     {
       level: 2,
+      shortLabel: 'Manajer',
+      shortStatus: resolveShortStepStatus(tone2),
       title: 'Tahap 2 — Manajer',
       text: step2Text,
       note: item.catatan_2?.trim() || null,
-      tone: resolveStepTone(item.approve_2, step2Text),
+      tone: tone2,
     },
     {
       level: 1,
+      shortLabel: 'SDM',
+      shortStatus: resolveShortStepStatus(tone1, true),
       title: 'Tahap 3 — SDM',
       text: step1Text,
       note: item.catatan_1?.trim() || null,
-      tone: resolveStepTone(item.approve_1, step1Text),
+      tone: tone1,
     },
   ];
+}
+
+/**
+ * Produces a concise single-line summary of the active or latest approval stage for list cards.
+ */
+export function buildLeaveProgressSummary(
+  source: LeaveApprovalSource & { approved_by?: string | null; approved_dt?: string | null },
+  tone: LeaveBadgeTone
+): string | null {
+  const steps = buildLeaveApprovalSteps(source);
+  const rejectedStep = steps.find((s) => s.tone === 'rejected');
+  if (rejectedStep) {
+    return `Ditolak pada tahap ${rejectedStep.shortLabel}`;
+  }
+
+  const approverSuffix = source.approved_by?.trim()
+    ? `ACC terakhir: ${source.approved_by.trim()}${source.approved_dt ? ` (${source.approved_dt})` : ''}`
+    : null;
+
+  if (tone === 'approved') {
+    return approverSuffix
+      ? `Disetujui lengkap · ${approverSuffix}`
+      : 'Seluruh tahap persetujuan selesai';
+  }
+
+  const sdmStep = steps.find((s) => s.level === 1);
+  if (sdmStep?.tone === 'in_progress') {
+    return approverSuffix
+      ? `Tahap saat ini: Sedang Diproses SDM · ${approverSuffix}`
+      : 'Tahap saat ini: Sedang Diproses SDM';
+  }
+
+  const nextPending = steps.find((s) => s.tone === 'pending');
+  if (nextPending) {
+    return approverSuffix
+      ? `Tahap saat ini: ${nextPending.text} · ${approverSuffix}`
+      : `Tahap saat ini: ${nextPending.text}`;
+  }
+
+  return approverSuffix;
 }
 
 /**

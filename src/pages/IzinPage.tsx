@@ -28,11 +28,18 @@ import {
 import { AttachmentViewButton } from '../components/AttachmentViewButton';
 import { ImagePreviewModal } from '../components/ImagePreviewModal';
 import { IzinAttachmentField } from '../components/IzinAttachmentField';
-import { LeaveApprovalTimeline } from '../components/LeaveApprovalTimeline';
+import {
+  LeaveApprovalMiniStepper,
+  LeaveApprovalTimeline,
+} from '../components/LeaveApprovalTimeline';
 import { MonthYearPicker } from '../components/MonthYearPicker';
 import { Select2Field } from '../components/Select2Field';
 import { SubpageHeader } from '../components/SubpageHeader';
-import { resolveLeaveStatusVisual } from '../domain/leaveApproval';
+import {
+  buildLeaveProgressSummary,
+  formatLeaveBadgeWithProgress,
+  resolveLeaveStatusVisual,
+} from '../domain/leaveApproval';
 import { useServerClock } from '../hooks/useServerClock';
 import { formatMonthYearLabel, formatPeriodYYYYMM } from '../lib/time';
 import {
@@ -381,6 +388,7 @@ export const IzinPage: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {items.map((item) => {
                   const statusVisual = resolveLeaveStatusVisual(item.status_label, item.status);
+                  const badgeLabel = formatLeaveBadgeWithProgress(statusVisual, item.status);
                   const isExpanded = Boolean(expandedIds[String(item.id)]);
                   const hasApprovalInfo = Boolean(
                     item.approved_3 ||
@@ -389,10 +397,18 @@ export const IzinPage: React.FC = () => {
                       item.approve_3_dt ||
                       item.approve_2_dt ||
                       item.approve_1_dt ||
+                      item.approve_3 !== undefined ||
+                      item.approve_2 !== undefined ||
+                      item.approve_1 !== undefined ||
+                      item.approved_by ||
                       item.catatan_3 ||
                       item.catatan_2 ||
-                      item.catatan_1
+                      item.catatan_1 ||
+                      (typeof item.status === 'string' && /\d+\/\d+/.test(item.status))
                   );
+                  const progressSummary = hasApprovalInfo
+                    ? buildLeaveProgressSummary(item, statusVisual.tone)
+                    : null;
 
                   return (
                     <div key={String(item.id)} className="tp-card-soft" style={{ padding: '14px' }}>
@@ -427,7 +443,7 @@ export const IzinPage: React.FC = () => {
                             flexShrink: 0,
                           }}
                         >
-                          {statusVisual.label}
+                          {badgeLabel}
                         </span>
                       </div>
 
@@ -438,7 +454,9 @@ export const IzinPage: React.FC = () => {
                       )}
 
                       {hasApprovalInfo && (
-                        <div style={{ marginTop: '10px' }}>
+                        <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <LeaveApprovalMiniStepper source={item} summaryText={progressSummary} />
+
                           <button
                             type="button"
                             onClick={() => toggleExpanded(item.id)}
@@ -466,7 +484,7 @@ export const IzinPage: React.FC = () => {
                           </button>
 
                           {isExpanded && (
-                            <div style={{ marginTop: '8px' }}>
+                            <div>
                               <LeaveApprovalTimeline source={item} compact />
                             </div>
                           )}

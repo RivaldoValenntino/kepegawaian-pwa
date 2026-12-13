@@ -130,3 +130,105 @@ export const LeaveApprovalTimeline: React.FC<LeaveApprovalTimelineProps> = ({
     </div>
   );
 };
+
+interface LeaveApprovalMiniStepperProps {
+  source: LeaveApprovalSource;
+  summaryText?: string | null;
+}
+
+/**
+ * Renders an always-visible 3-step approval status bar (`Asmen -> Manajer -> SDM`) with inline notes.
+ */
+export const LeaveApprovalMiniStepper: React.FC<LeaveApprovalMiniStepperProps> = ({
+  source,
+  summaryText,
+}) => {
+  const steps = buildLeaveApprovalSteps(source);
+  const notes = steps.filter((s) => Boolean(s.note));
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '6px',
+        }}
+      >
+        {steps.map((step) => {
+          const theme = STEP_STYLE[step.tone];
+          return (
+            <div
+              key={step.level}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 7px',
+                borderRadius: '8px',
+                background: theme.bg,
+                border: `1px solid ${theme.border}`,
+                minWidth: 0,
+              }}
+            >
+              <IonIcon
+                icon={theme.icon}
+                style={{ fontSize: '14px', color: theme.color, flexShrink: 0 }}
+              />
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    color: '#334155',
+                    lineHeight: 1.15,
+                  }}
+                >
+                  {step.shortLabel}
+                </div>
+                <div
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 600,
+                    color: theme.color,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {step.shortStatus}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {summaryText && (
+        <div style={{ fontSize: '11.5px', color: '#475569', lineHeight: 1.35 }}>
+          {summaryText}
+        </div>
+      )}
+
+      {notes.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          {notes.map((step) => (
+            <div
+              key={`note-${step.level}`}
+              style={{
+                padding: '5px 8px',
+                borderRadius: '7px',
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                fontSize: '11px',
+                color: '#334155',
+              }}
+            >
+              <strong>Catatan {step.shortLabel}:</strong> {step.note}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

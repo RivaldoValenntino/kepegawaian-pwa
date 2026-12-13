@@ -392,4 +392,54 @@ describe('Select2Field & Izin Cuti + Optional Attachment Flow', () => {
     expect(scopedField.getByText('(Wajib)')).toBeTruthy();
     expect(queryByText('Buka PDF')).toBeNull();
   });
+
+  it('shows inline 3-stage approval progress, stage ratio badge, and notes on list cards without requiring expand click', async () => {
+    vi.spyOn(menuService, 'fetchIzinList').mockResolvedValue([
+      {
+        id: 88,
+        reason: 'CUTI',
+        description: 'CUTI CAPEK AH',
+        submission_date: '11 Desember 2026',
+        start_date: '14 Desember 2026',
+        end_date: '14 Desember 2026',
+        date: '14 Desember 2026 - 14 Desember 2026',
+        status: '2/3 (Menunggu)',
+        status_label: 'Menunggu',
+        approved_by: 'Dummy Manager QA',
+        approved_dt: '11 Desember 2026',
+        approved_1: 'Sedang Diproses SDM',
+        approved_2: 'Disetujui Manajer oleh Dummy Manager QA pada 11 Desember 2026',
+        approved_3: 'Disetujui Asisten Manajer oleh Dummy Asmen QA pada 11 Desember 2026',
+        approve_1: null,
+        approve_2: 1,
+        approve_3: 1,
+        catatan_3: 'Yasudah sana',
+        butuh_asman: 1,
+        can_cancel: false,
+      },
+    ]);
+    vi.spyOn(menuService, 'fetchKuotaCuti').mockResolvedValue({
+      sisa_kuota: 11,
+    });
+
+    const { getByText, getAllByText } = render(
+      <MemoryRouter>
+        <IzinPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(getByText('Menunggu (2/3)')).toBeTruthy();
+    });
+
+    expect(getByText('Asmen')).toBeTruthy();
+    expect(getByText('Manajer')).toBeTruthy();
+    expect(getByText('SDM')).toBeTruthy();
+    expect(getAllByText('Disetujui')).toHaveLength(2);
+    expect(getByText('Diproses')).toBeTruthy();
+    expect(
+      getByText('Tahap saat ini: Sedang Diproses SDM · ACC terakhir: Dummy Manager QA (11 Desember 2026)')
+    ).toBeTruthy();
+    expect(getByText(/Yasudah sana/)).toBeTruthy();
+  });
 });
